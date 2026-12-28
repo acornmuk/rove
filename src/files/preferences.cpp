@@ -19,6 +19,24 @@ constexpr struct {Sort field;const char* name;} fields[]={
     {Sort::Name,"name"},{Sort::Modified,"modified"},
     {Sort::Size,"size"},{Sort::Extension,"extension"}
 };
+constexpr struct {ViewMode mode;const char* name;} viewModes[]={
+    {ViewMode::Grid,"grid"},{ViewMode::List,"list"},{ViewMode::Compact,"compact"}
+};
+
+const char* viewName(ViewMode mode){
+    for(auto choice:viewModes)if(choice.mode==mode)return choice.name;
+    return "grid";
+}
+
+std::optional<ViewMode> readView(GKeyFile* entries,const char* key){
+    if(g_key_file_has_key(entries,key,"view",nullptr)){
+        auto name=take(g_key_file_get_string(entries,key,"view",nullptr));
+        for(auto choice:viewModes)if(name==choice.name)return choice.mode;
+    }else if(g_key_file_has_key(entries,key,"grid",nullptr)){
+        return g_key_file_get_boolean(entries,key,"grid",nullptr)?ViewMode::Grid:ViewMode::List;
+    }
+    return std::nullopt;
+}
 
 string group(const string& path){
     return take(g_uri_escape_string(path.c_str(),"/",false));
@@ -31,10 +49,10 @@ struct Preferences {
 
     Preferences(){
         g_key_file_load_from_file(entries,location.c_str(),G_KEY_FILE_NONE,nullptr);
-        if(!g_key_file_has_key(entries,general,"grid",nullptr)){
+        if(!g_key_file_has_key(entries,general,"view",nullptr)&&!g_key_file_has_key(entries,general,"grid",nullptr)){
             auto home=group(g_get_home_dir());
-            if(g_key_file_has_key(entries,home.c_str(),"grid",nullptr))
-                g_key_file_set_boolean(entries,general,"grid",g_key_file_get_boolean(entries,home.c_str(),"grid",nullptr));
+            if(auto saved=readView(entries,home.c_str()))
+                g_key_file_set_string(entries,general,"view",viewName(*saved));
         }
     }
     ~Preferences(){g_key_file_unref(entries);}
@@ -79,12 +97,11 @@ Preferences& preferences(){
 FolderPreferences folderPreferences(const string& path){
     FolderPreferences result;
     auto scope=viewScope(path);
-    if(scope==G_USER_DIRECTORY_DOWNLOAD)result={{Sort::Modified,true},false,true};
+    if(scope==G_USER_DIRECTORY_DOWNLOAD)result={{Sort::Modified,true},ViewMode::List,true};
     auto entries=preferences().entries;
     auto key=group(path);
     auto viewKey=scope?key.c_str():general;
-    if(g_key_file_has_key(entries,viewKey,"grid",nullptr))
-        result.grid=g_key_file_get_boolean(entries,viewKey,"grid",nullptr);
+    if(auto saved=readView(entries,viewKey))result.view=*saved;
     if(!g_key_file_has_group(entries,key.c_str()))return result;
     auto field=take(g_key_file_get_string(entries,key.c_str(),"sort",nullptr));
     for(auto choice:fields)if(field==choice.name)
@@ -101,10 +118,11 @@ void rememberOrder(const string& path,Order order){
     store.changed();
 }
 
-void rememberView(const string& path,bool grid){
+void rememberView(const string& path,ViewMode mode){
     auto& store=preferences();
     auto key=viewScope(path)?group(path):general;
-    g_key_file_set_boolean(store.entries,key.c_str(),"grid",grid);
+    g_key_file_set_string(store.entries,key.c_str(),"view",viewName(mode));
+    g_key_file_remove_key(store.entries,key.c_str(),"grid",nullptr);
     store.changed();
 }
 }

@@ -29,6 +29,9 @@ window.rove {background:#fff;color:#202e45;font-family:"Inter","Noto Sans CJK KR
 .rove gridview child:selected {background:#e1edff;color:#124eae;}
 .tile {padding:10px 5px 6px;font-size:10pt;}
 .line {padding:6px 14px;}
+.compact {padding:2px 14px;font-size:9.5pt;}
+.compact .dim {font-size:9pt;}
+.rove gridview.compact-view child {border-radius:6px;margin:1px 2px;}
 .columns {padding:3px 32px;background:#f8fafe;}
 .rove .columns button {padding:3px 0;font-size:9.5pt;font-weight:600;}
 .rove .columns button.active {background:transparent;color:#165adb;}

@@ -1,13 +1,14 @@
 #pragma once
 #include "ui/widgets.hpp"
 #include "files/catalog.hpp"
+#include "files/preferences.hpp"
 #include "files/sort.hpp"
 #include "storage/devices.hpp"
 #include <gio/gunixmounts.h>
 
 namespace rove {
 struct Window:std::enable_shared_from_this<Window>{
-    W win,rail,crumbs,back,next,pin,title,search,address,view=nullptr,views,pane,columns,gridBtn,listBtn,foot,total,notice,empty,emptyText,emptyAction,emptyIcon,spin,sortBtn;
+    W win,rail,crumbs,back,next,pin,title,search,address,view=nullptr,views,pane,columns,gridBtn,listBtn,compactBtn,foot,total,notice,empty,emptyText,emptyAction,emptyIcon,spin,sortBtn;
     W popup=nullptr,storageWindow=nullptr,storageRows=nullptr;
     GVolumeMonitor *volumes=nullptr;
     GUnixMountMonitor *mountEvents=nullptr;
@@ -32,7 +33,8 @@ struct Window:std::enable_shared_from_this<Window>{
     enum class Update { Navigate, Refresh, Sort };
     void arrange(Update reason,shared_ptr<Catalog> data={},string error={});
     void showRows(Update reason);
-    bool downloads=false,grid=true,hidden=false,loading=false,dirty=false,busy=false,closed=false;
+    ViewMode viewMode=ViewMode::Grid;
+    bool downloads=false,hidden=false,loading=false,dirty=false,busy=false,closed=false;
     ~Window(){g_object_unref(sel);}
     void stop();
     void message(string s);
@@ -65,12 +67,12 @@ struct Window:std::enable_shared_from_this<Window>{
     void closeMenu();
     void menu(W anchor,double x,double y,bool sorting=false);
     void toggleHidden();
-    W createView(bool tiles);
-    template<bool grid> static void setup(GtkSignalListItemFactory*,GtkListItem *item,void*p);
+    W createView(ViewMode mode);
+    template<ViewMode mode> static void setup(GtkSignalListItemFactory*,GtkListItem *item,void*p);
     static void bind(GtkSignalListItemFactory*,GtkListItem*item,void*);
     static GtkListItem* hit(W view,double x,double y);
-    void changeView(bool tiles);
-    void buildView(bool tiles,bool focus=true);
+    void changeView(ViewMode mode);
+    void buildView(ViewMode mode,bool focus=true);
     bool key(guint k,GdkModifierType mods);
     static void create(string dir);
     void readPins();

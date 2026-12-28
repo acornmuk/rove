@@ -3,13 +3,14 @@
 #include <optional>
 
 namespace rove {
+enum class ViewMode { Grid, List, Compact };
 struct FolderPreferences {
     Order order;
-    bool grid=true;
+    ViewMode view=ViewMode::Grid;
     bool downloads=false;
 };
 std::optional<GUserDirectory> viewScope(const string& path);
 FolderPreferences folderPreferences(const string& path);
 void rememberOrder(const string& path,Order order);
-void rememberView(const string& path,bool grid);
+void rememberView(const string& path,ViewMode mode);
 }

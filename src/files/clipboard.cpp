@@ -13,14 +13,27 @@ Paths unpack(GdkFileList *list){
     }
     return paths;
 }
+string joinPaths(const Paths &paths){
+    string value;
+    for(size_t i=0;i<paths.size();i++){
+        if(i)value+='\n';
+        value+=display(paths[i]);
+    }
+    return value;
+}
 GdkContentProvider* provider(Paths paths){
     vector<GFile*> items;
     for(auto &s:paths)items.push_back(g_file_new_for_path(s.c_str()));
     auto list=gdk_file_list_new_from_array(items.data(),items.size());
-    auto result=gdk_content_provider_new_typed(GDK_TYPE_FILE_LIST,list);
+    auto files=gdk_content_provider_new_typed(GDK_TYPE_FILE_LIST,list);
     g_boxed_free(GDK_TYPE_FILE_LIST,list);
     for(auto f:items)g_object_unref(f);
-    return result;
+    auto text=joinPaths(paths);
+    GdkContentProvider *providers[]={
+        gdk_content_provider_new_typed(G_TYPE_STRING,text.c_str()),
+        files
+    };
+    return gdk_content_provider_new_union(providers,2);
 }
 static GdkContentProvider *cutData=nullptr;
 void clearCut(){g_clear_object(&cutData);}

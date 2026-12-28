@@ -27,7 +27,7 @@ void Window::load(bool reset){
         downloads=prefs.downloads;
         order=prefs.order;
         updateSort();
-        if(!view||grid!=prefs.grid)buildView(prefs.grid);
+        if(!view||viewMode!=prefs.view)buildView(prefs.view);
         sidebar();header();
     }
     arrange(reset?Update::Navigate:Update::Refresh);

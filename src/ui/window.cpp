@@ -110,8 +110,9 @@ void Window::build(){
     add(head,btn("folder-new-symbolic","새 폴더  Ctrl+Shift+N",[this]{prompt(New);}));
     sortControls(head,main);
     W segment=add(head,style(box(1),"segment"));
-    gridBtn=add(segment,btn("view-grid-symbolic","아이콘  Ctrl+1",[this]{changeView(true);}));
-    listBtn=add(segment,btn("view-list-symbolic","목록  Ctrl+2",[this]{changeView(false);}));
+    gridBtn=add(segment,btn("view-grid-symbolic","아이콘  Ctrl+1",[this]{changeView(ViewMode::Grid);}));
+    listBtn=add(segment,btn("view-list-symbolic","목록  Ctrl+2",[this]{changeView(ViewMode::List);}));
+    compactBtn=add(segment,btn("format-justify-fill-symbolic","작은 목록  Ctrl+3",[this]{changeView(ViewMode::Compact);}));
     W overlay=add(main,gtk_overlay_new());gtk_widget_set_vexpand(overlay,true);
     views=gtk_stack_new();gtk_stack_set_hhomogeneous(GTK_STACK(views),false);
     gtk_stack_set_vhomogeneous(GTK_STACK(views),false);gtk_overlay_set_child(GTK_OVERLAY(overlay),views);

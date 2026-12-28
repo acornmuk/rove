@@ -1,4 +1,5 @@
 #include "window.hpp"
+#include "files/clipboard.hpp"
 
 namespace rove {
 using namespace std;
@@ -30,9 +31,8 @@ void Window::menu(W anchor,double x,double y,bool sorting){
         }
         action("go-jump-symbolic","경로 복사",[this]{
             auto files=selected();
-            string value=files.empty()?path:files.front();
-            for(size_t i=1;i<files.size();i++)value+="\n"+files[i];
-            gdk_clipboard_set_text(gtk_widget_get_clipboard(win),display(value).c_str());message("경로를 복사했습니다");
+            auto value=files.empty()?display(path):joinPaths(files);
+            gdk_clipboard_set_text(gtk_widget_get_clipboard(win),value.c_str());message("경로를 복사했습니다");
         });
         action("edit-paste-symbolic","붙여넣기     Ctrl+V",[this]{paste();});
         action("folder-new-symbolic","새 폴더",[this]{prompt(New);});
@@ -63,8 +63,9 @@ bool Window::key(guint k,GdkModifierType mods){
         switch(k){
             case GDK_KEY_h:toggleHidden();break;
             case GDK_KEY_r:load(false);break;
-            case GDK_KEY_1:changeView(true);break;
-            case GDK_KEY_2:changeView(false);break;
+            case GDK_KEY_1:changeView(ViewMode::Grid);break;
+            case GDK_KEY_2:changeView(ViewMode::List);break;
+            case GDK_KEY_3:changeView(ViewMode::Compact);break;
             case GDK_KEY_a:gtk_selection_model_select_all(GTK_SELECTION_MODEL(sel));break;
             case GDK_KEY_c:copy(false);break;
             case GDK_KEY_x:copy(true);break;

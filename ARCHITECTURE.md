@@ -18,7 +18,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 새 폴더, 이름 변경, 휴지통 | `files/actions.cpp` → `prompt` | `files/transfer.cpp` |
 | 단축키, 우클릭 메뉴 | `ui/commands.cpp` → `key`, `menu` | 버튼 안내 문구는 `ui/window.cpp` |
 | 검색, 빈 화면, 선택 정보, 마우스 뒤로·앞으로 | `ui/window.cpp` → `build`, `applySearch`, `status` | `ui/commands.cpp` → `toggleHidden` |
-| 격자·목록, 선택 위치, 드롭 | `ui/view.cpp` → `reveal`, `changeView`, `createView`, `setup`, `bind` | `files/clipboard.cpp` |
+| 격자·목록·작은 목록, 선택 위치, 드롭 | `ui/view.cpp` → `reveal`, `changeView`, `createView`, `setup`, `bind` | `files/clipboard.cpp` |
 | 폴더·파일 그림 | `ui/icons.cpp` → `drawIcon` | `ui/theme.cpp`의 `.folder-icon`이 다크 모드에서 `@rove_accent`를 사용한다. |
 | 밝은·어두운 테마, 공통 위젯 | `ui/theme.cpp` → `baseCss`, `darkCss`, `applyTheme` | `ui/widgets.cpp` |
 | 앱 시작·종료, 새 창 | `main.cpp` → `main` | `ui/window.cpp` → `create`, `stop` |
@@ -28,7 +28,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - `window.hpp`에 창별 GTK 참조와 상태가 있다. 각 기능의 `Window::` 구현은 표의 파일에 있다. `files/catalog`, `files/transfer`, `storage/devices`는 창 없이 호출할 수 있다. 공통 경로·문자열·GFile 도우미는 `common.hpp`에 있다.
 - 이동은 `go → load(true) → arrange → scan → sortRows → post → showRows → g_list_store_splice` 순이다. `load(false)`는 검색어를 유지하고 같은 폴더 내 원본 파일명으로 선택을 복원한다. `store → GtkFilterListModel → sel → view`에서 검색은 현재 폴더에만 적용된다.
 - `load(true)`는 기존 행을 비우고 `folderPreferences(path)`로 정렬과 보기를 복원한다. `buildView`는 최초 표시와 보기 유형이 달라질 때만 호출한다. 새로고침은 현재 상태를 유지한다.
-- `buildView`는 창의 GtkStack에서 해당 스크롤 창을 찾고, 처음 사용할 때만 `createView`로 만든다. 두 보기 모두 GtkGridView를 쓴다. 목록은 한 열로 제한하고 행 안에 이름·수정일·크기 위젯을 배치한다. 열 수와 스택 표시 대상을 정한 뒤 모델을 연결해 초기 행 생성 비용을 줄인다. 격자와 목록은 `sel`을 공유하고 스크롤 위치는 각각 유지한다. 숨겨진 뷰도 모델 변경 신호를 받으므로 행 구성은 현재 창의 `grid` 대신 팩토리별 `setup<true/false>`에서 결정한다.
+- `buildView`는 창의 GtkStack에서 해당 스크롤 창을 찾고, 처음 사용할 때만 `createView`로 만든다. 격자(`ViewMode::Grid`), 목록(`ViewMode::List`), 작은 목록(`ViewMode::Compact`) 세 보기 모두 GtkGridView를 쓴다. 목록·작은 목록은 한 열로 제한하고 행 안에 이름·수정일·크기 위젯을 배치한다. 작은 목록은 아이콘 크기를 18×18로 줄이고 행 여백·글꼴을 좁혀 표시한다(`compact`, `compact-view`). 열 수와 스택 표시 대상을 정한 뒤 모델을 연결해 초기 행 생성 비용을 줄인다. 세 보기는 `sel`을 공유하고 스크롤 위치는 각각 유지한다. 숨겨진 뷰도 모델 변경 신호를 받으므로 행 구성은 현재 창의 `viewMode` 대신 팩토리별 `setup<ViewMode>`에서 결정한다.
 - 직접 변경하면 `chooseOrder → rememberOrder`, `changeView → rememberView`에서 바뀐 항목만 기록한다. 창들은 메모리의 GKeyFile을 공유한다. `Preferences::changed`가 연속 변경을 모으고 `save`가 스냅샷을 백그라운드에서 교체한다. 저장 중 추가 변경은 다음 쓰기에 반영한다. 마지막 창을 닫아도 저장이 끝날 때까지 GApplication을 유지한다.
 - 정렬만 바꾸면 `chooseOrder → applyOrder → arrange`가 창의 `Catalog`를 작업 스레드로 이동해 디스크 조회 없이 순서만 바꾼다. GTK 모델은 기존 행 참조를 유지한다. 작업 중 추가 입력은 최신 `order`로 합쳐 결과 적용 전에 다시 정렬한다. 일반 폴더에서는 폴더를 먼저 표시한다. 크기·확장자 기준에서는 폴더끼리 이름순을 유지한다.
 - XDG 다운로드 폴더 자체는 수정 날짜 내림차순과 목록 보기가 기본이다. 이 위치에서 수정 날짜순일 때만 파일과 폴더를 함께 정렬한다. 수정 시각은 `Entry::modifiedUsec`에 마이크로초 단위로 저장한다. 사진·동영상은 각각 격자 보기가 기본이다. 세 위치는 GLib의 XDG 경로와 정확히 일치할 때만 독립적으로 보기를 기억한다. 홈과 일치하거나 비활성화된 경로는 제외한다.
@@ -36,7 +36,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - 상위 폴더 이동(`go`)이나 생성·이름 변경·단일 붙여넣기 성공(`work`) 시 `revealPath`에 대상 경로를 넣는다. `load`가 최신 결과를 적용할 때 현재 필터를 통과한 행에서만 선택을 복원하고 `reveal`로 표시한다. 보기 전환은 첫 선택 위치를 사용한다.
 - 검색 Enter는 `applySearch`를 즉시 적용하고 첫 결과로 초점을 이동한다. Esc는 `ui/commands.cpp`의 `key`에서 메뉴, 주소 입력, 검색, 선택 순으로 해제한다. `status`의 단일 선택 정보는 `Entry`에서 가져온다.
 - `scan`과 `work`는 작업 스레드에서 실행한다. 화면 변경은 `ui/widgets.cpp`의 `post`로 메인 루프에 보낸다. 완료 시 약한 참조와 `closed`를 검사하고 조회 결과는 현재 `cancel` 토큰과 일치할 때만 적용한다.
-- `paste`와 드롭은 `work → transfer`를 공유한다. 드롭은 복사이며 잘라내기 판정은 앱이 보유한 클립보드 공급자와 비교한다. 덮어쓰기와 하위 폴더 재귀 복사를 막는다. 일괄 작업 실패 시 이미 처리한 항목은 남는다.
+- `copy`(및 드래그)의 `provider`는 `gdk_content_provider_new_union`으로 줄바꿈 구분 파일 경로(`G_TYPE_STRING`)와 `GDK_TYPE_FILE_LIST`를 함께 제공한다. `paste`와 드롭은 `work → transfer`를 공유한다. 드롭은 복사이며 잘라내기 판정은 앱이 보유한 클립보드 공급자와 비교한다. 덮어쓰기와 하위 폴더 재귀 복사를 막는다. 일괄 작업 실패 시 이미 처리한 항목은 남는다.
 - 앱 시작 시 `installTheme`가 Ubuntu의 `org.gnome.desktop.interface color-scheme` 변경을 구독한다. `prefer-dark`일 때만 기본 CSS 뒤에 다크 색상을 적용한다. 새 창과 대화상자에는 `rove` 클래스를 붙인다.
 - `watchStorage → storageChanged → updateStorage → storageList → sidebar/drawStorage`. 마운트 표에 GIO 미마운트 이동식 볼륨을 합친다. 빈 `Disk::path`는 미마운트다. 이동식 장치가 앞에 오도록 정렬한다. 창이 닫히면 `stop → unwatchStorage`에서 신호와 타이머를 해제한다.
 
@@ -45,7 +45,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 위치 | 변경 기준 |
 |---|---|
 | `defaults.hpp` | 창·열 크기, 격자 열 수, 검색·파일·장치 갱신 및 설정 저장 지연(ms), 날짜 형식, 비동기 해제 기준. 컴파일 시 결정된다. |
-| `files/preferences.cpp` | 사용자 설정 디렉터리의 `rove/folders.ini`의 `[general]`에 공통 `grid`를 저장한다. 공통값이 없으면 이전 홈의 `grid`, 없으면 격자를 쓴다. URI 이스케이프한 절대 경로별로 `sort`, `descending`을 저장하고 특수 폴더만 경로별 `grid`를 사용한다. 이전 일반 경로의 개별 `grid`는 무시한다. |
+| `files/preferences.cpp` | 사용자 설정 디렉터리의 `rove/folders.ini`의 `[general]`에 공통 `view`(`grid`/`list`/`compact`)를 저장한다. `view`가 없으면 기존 `grid` 불리언을 변환해 읽고, 공통값이 없으면 이전 홈의 값, 없으면 격자를 쓴다. URI 이스케이프한 절대 경로별로 `sort`, `descending`을 저장하고 특수 폴더만 경로별 `view`를 사용한다. 기록 시 이전 `grid` 키는 제거한다. 이전 일반 경로의 개별 `grid`는 무시한다. |
 | `ui/sidebar.cpp` | 홈과 기본 폴더는 GLib의 XDG 값이다. 바로가기 순서와 한글 이름은 `folders`에 있다. 즐겨찾기는 사용자 설정 디렉터리의 `rove/pins`에 NUL로 구분한 경로로 저장한다. |
 | `storage/devices.cpp` | `mediaRoots`는 /media/, /mnt/, /run/media/ 아래의 마운트를 포함한다. 그 밖에서는 일반 블록 장치를 선별한다. 다른 경로의 네트워크 마운트는 빠질 수 있다. Linux sysfs의 size 단위는 512바이트다. USB 리더는 SD 식별 정보가 없으면 USB로 보일 수 있다. |
 | `ui/theme.cpp`, `ui/icons.cpp`, `ui/commands.cpp` | 색상·글꼴, 확장자별 그림, 단축키와 한국어 문구는 코드에 있다. 앱 아이콘은 프로젝트 루트의 `rove.svg`다. |

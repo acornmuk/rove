@@ -8,18 +8,24 @@ static gint64 start,last,gap,setupTime;
 static shared_ptr<Window> test;
 static int switches;
 static void painted(GdkFrameClock *clock,void *loop);
+static ViewMode nextView(ViewMode mode){
+    return mode==ViewMode::Grid?ViewMode::List:(mode==ViewMode::List?ViewMode::Compact:ViewMode::Grid);
+}
+static const char* viewLabel(ViewMode mode){
+    return mode==ViewMode::Grid?"grid":(mode==ViewMode::List?"list":"compact");
+}
 static gboolean switchView(void *loop){
     auto clock=gtk_widget_get_frame_clock(test->win);
     g_signal_connect(clock,"after-paint",G_CALLBACK(painted),loop);
     start=g_get_monotonic_time();
-    test->buildView(!test->grid);
+    test->buildView(nextView(test->viewMode));
     setupTime=g_get_monotonic_time()-start;
     return G_SOURCE_REMOVE;
 }
 static void painted(GdkFrameClock *clock,void *loop){
     auto elapsed=g_get_monotonic_time()-start;
     g_signal_handlers_disconnect_by_func(clock,(gpointer)painted,loop);
-    g_print("%s frame %.1f ms (setup %.1f ms)\n",test->grid?"grid":"list",elapsed/1000.,setupTime/1000.);
+    g_print("%s frame %.1f ms (setup %.1f ms)\n",viewLabel(test->viewMode),elapsed/1000.,setupTime/1000.);
     if(++switches==20)g_main_loop_quit((GMainLoop*)loop);
     else g_timeout_add(100,switchView,loop);
 }
@@ -36,7 +42,7 @@ int main(){
     installTheme();
     GMainLoop *loop=g_main_loop_new(nullptr,false);
     test=make_shared<Window>();test->win=style(gtk_application_window_new(app),"rove");
-    test->build();test->buildView(true);gtk_window_present(GTK_WINDOW(test->win));
+    test->build();test->buildView(ViewMode::Grid);gtk_window_present(GTK_WINDOW(test->win));
     g_timeout_add(warmupMs,[](void*l)->gboolean{
         start=last=g_get_monotonic_time();
         test->go(folder);
