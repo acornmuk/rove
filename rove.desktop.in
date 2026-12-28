@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Rove
+GenericName=File Manager
+GenericName[ko]=파일 탐색기
+Comment=폴더와 파일 탐색
+Exec="@BIN@" %F
+Icon=@APP@
+Type=Application
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=Files;Explorer;폴더;파일;탐색기;
+StartupNotify=true

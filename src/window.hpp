@@ -1,0 +1,80 @@
+#pragma once
+#include "ui/widgets.hpp"
+#include "files/catalog.hpp"
+#include "files/sort.hpp"
+#include "storage/devices.hpp"
+#include <gio/gunixmounts.h>
+
+namespace rove {
+struct Window:std::enable_shared_from_this<Window>{
+    W win,rail,crumbs,back,next,pin,title,search,address,view=nullptr,views,pane,columns,gridBtn,listBtn,foot,total,notice,empty,emptyText,emptyAction,emptyIcon,spin,sortBtn;
+    W popup=nullptr,storageWindow=nullptr,storageRows=nullptr;
+    GVolumeMonitor *volumes=nullptr;
+    GUnixMountMonitor *mountEvents=nullptr;
+    vector<Disk> devices;
+    guint storageTimer=0;
+    GtkMultiSelection *sel;
+    GListStore *store;
+    GtkCustomFilter *filter;
+    GFileMonitor *monitor=nullptr;
+    GCancellable *cancel=nullptr;
+    guint timer=0,refresh=0;
+    string path,query,revealPath,loadError;
+    Paths history,pins;
+    int cursor=-1;
+    Order order;
+    shared_ptr<Catalog> catalog;
+    void sortControls(W head,W main);
+    void updateSort();
+    void chooseOrder(Order nextOrder);
+    void applyOrder(Order nextOrder);
+    void sortMenu(W box);
+    enum class Update { Navigate, Refresh, Sort };
+    void arrange(Update reason,shared_ptr<Catalog> data={},string error={});
+    void showRows(Update reason);
+    bool downloads=false,grid=true,hidden=false,loading=false,dirty=false,busy=false,closed=false;
+    ~Window(){g_object_unref(sel);}
+    void stop();
+    void message(string s);
+    void status();
+    void applySearch();
+    void reveal(guint index);
+    guint firstSelected();
+    void schedule();
+    void load(bool reset);
+    void go(string dir,bool record=true);
+    void travel(int delta);
+    void location(bool show);
+    bool pinned();
+    void header();
+    void drawStorage();
+    void showStorage();
+    void updateStorage();
+    void storageChanged();
+    void watchStorage();
+    void sidebar();
+    void togglePin();
+    string full(Entry *a);
+    Paths selected(bool namesOnly=false);
+    void open(guint i);
+    void work(Fn task,string target={});
+    void copy(bool cut);
+    void paste();
+    enum Op{New,Rename,Trash};
+    void prompt(Op op);
+    void closeMenu();
+    void menu(W anchor,double x,double y,bool sorting=false);
+    void toggleHidden();
+    W createView(bool tiles);
+    template<bool grid> static void setup(GtkSignalListItemFactory*,GtkListItem *item,void*p);
+    static void bind(GtkSignalListItemFactory*,GtkListItem*item,void*);
+    static GtkListItem* hit(W view,double x,double y);
+    void changeView(bool tiles);
+    void buildView(bool tiles,bool focus=true);
+    bool key(guint k,GdkModifierType mods);
+    static void create(string dir);
+    void readPins();
+    void build();
+    void unwatchStorage();
+};
+} // namespace rove

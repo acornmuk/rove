@@ -1,0 +1,67 @@
+#include "window.hpp"
+#include <algorithm>
+
+namespace rove {
+using namespace std;
+
+static const string config=string(g_get_user_config_dir())+"/rove/";
+static const string pinsFile=config+"pins";
+bool Window::pinned(){return find(pins.begin(),pins.end(),path)!=pins.end();}
+void Window::sidebar(){
+    clearBox(rail);
+    readPins();
+    auto shortcut=[this](string icon,string name,string dir){
+        auto b=add(rail,btn(icon,display(dir),[this,dir]{go(dir);},name));active(b,path==dir);
+    };
+    add(rail,label("바로가기","section"));
+    shortcut("user-home-symbolic","홈",home);
+    struct Shortcut { GUserDirectory id; const char *name; const char *icon; };
+    static constexpr Shortcut folders[]={
+        {G_USER_DIRECTORY_DOWNLOAD,"다운로드","folder-download-symbolic"},
+        {G_USER_DIRECTORY_DESKTOP,"바탕 화면","user-desktop-symbolic"},
+        {G_USER_DIRECTORY_DOCUMENTS,"문서","folder-documents-symbolic"},
+        {G_USER_DIRECTORY_PICTURES,"사진","folder-pictures-symbolic"},
+        {G_USER_DIRECTORY_VIDEOS,"동영상","folder-videos-symbolic"},
+        {G_USER_DIRECTORY_MUSIC,"음악","folder-music-symbolic"}
+    };
+    for(auto &folder:folders){
+        auto dir=g_get_user_special_dir(folder.id);
+        if(dir&&dir!=home)shortcut(folder.icon,folder.name,dir);
+    }
+    if(!devices.empty()&&devices.front().external)add(rail,label("이동식 장치","section"));
+    for(auto &d:devices)if(d.external){
+        auto dir=d.path;
+        auto b=add(rail,btn(d.icon(),display(d.source)+"\n"+d.summary()+"\n"+display(dir),
+            [this,dir]{if(dir.empty())showStorage();else go(dir);}));
+        auto row=box(9);gtk_button_set_child(GTK_BUTTON(b),row);
+        add(row,gtk_image_new_from_icon_name(d.icon().c_str()));
+        auto text=add(row,box(2,true),true);
+        add(text,clipped(label(d.kind+" · "+d.name),14));
+        add(text,label(base(d.source)+" · "+d.state(),"dim"));
+        active(b,!dir.empty()&&(path==dir||path.starts_with(dir+"/")));
+    }
+    if(!pins.empty())add(rail,label("즐겨찾기","section"));
+    for(auto &p:pins)shortcut("starred-symbolic",display(base(p)),p);
+    add(rail,label("위치","section"));
+    shortcut("drive-harddisk-symbolic","컴퓨터","/");
+    for(auto &d:devices)if(!d.external&&d.path!="/"&&!d.path.starts_with("/boot/")&&!d.path.empty())
+        shortcut(d.icon(),d.name,d.path);
+}
+void Window::togglePin(){
+    readPins();
+    if(pinned())erase(pins,path);else pins.push_back(path);
+    string data;
+    for(auto &p:pins)data+=p+'\0';
+    g_mkdir_with_parents(config.c_str(),0700);
+    if(!g_file_set_contents(pinsFile.c_str(),data.data(),data.size(),nullptr))message("즐겨찾기를 저장할 수 없습니다");
+    header();sidebar();
+}
+void Window::readPins(){
+    pins.clear();
+    char *buf=nullptr;gsize length=0;
+    if(g_file_get_contents(pinsFile.c_str(),&buf,&length,nullptr)){
+        for(size_t i=0;i<length;){string val=buf+i;if(!val.empty())pins.push_back(val);i+=val.size()+1;}
+        g_free(buf);
+    }
+}
+} // namespace rove

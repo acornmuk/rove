@@ -1,0 +1,33 @@
+APP := io.local.Rove
+PREFIX ?= $(HOME)/.local
+PACKAGES := gtk4 gio-unix-2.0 libudev
+CPPFLAGS += -Isrc -DROVE_APP_ID='"$(APP)"' $(shell pkg-config --cflags $(PACKAGES))
+CXXFLAGS += -std=c++20 -O2 -Wall -Wextra -pthread
+LDLIBS += $(shell pkg-config --libs $(PACKAGES)) -pthread
+
+SOURCES := $(wildcard src/files/*.cpp src/storage/*.cpp src/ui/*.cpp)
+COMMON := $(SOURCES:src/%.cpp=build/%.o)
+
+rove: build/main.o $(COMMON)
+	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+benchmark: build/benchmark.o $(COMMON)
+	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+build/benchmark.o: benchmark.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+build/%.o: src/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+-include $(COMMON:.o=.d) build/main.d build/benchmark.d
+
+.PHONY: install
+install: rove
+	install -Dm755 rove "$(PREFIX)/bin/rove"
+	install -Dm644 rove.svg "$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg"
+	install -d "$(PREFIX)/share/applications"
+	sed 's|@BIN@|$(PREFIX)/bin/rove|;s|@APP@|$(APP)|' rove.desktop.in > "$(PREFIX)/share/applications/$(APP).desktop"
+	desktop-file-validate "$(PREFIX)/share/applications/$(APP).desktop"

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="back" x2=".26" y2="1">
+      <stop stop-color="#54efda"/>
+      <stop offset=".37" stop-color="#0eb8ed"/>
+      <stop offset="1" stop-color="#1740c3"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#a2d9ff"/>
+    </linearGradient>
+    <linearGradient id="front" x1=".12" y1="0" x2=".78" y2="1">
+      <stop stop-color="#44caff"/>
+      <stop offset=".45" stop-color="#2083ff"/>
+      <stop offset="1" stop-color="#3541ea"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".2" y2="1">
+      <stop stop-color="#c1f4ff"/>
+      <stop offset=".65" stop-color="#60aeff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="flap" d="M4 57Q3 45 16 45H112Q125 45 124 57L120 99Q119 112 105 112H23Q9 112 8 99Z"/>
+  </defs>
+  <use href="#flap" transform="translate(0 5)" fill="#102765" opacity=".12"/>
+  <path fill="url(#back)" d="M7 98V28Q7 14 22 14H43C54 14 55 26 66 26H106Q121 26 121 41V98Q121 114 104 114H24Q7 114 7 98Z"/>
+  <rect x="15" y="34" width="98" height="48" rx="8" fill="url(#paper)" transform="rotate(-4 64 58)"/>
+  <rect x="13" y="39" width="102" height="50" rx="8" fill="url(#paper)"/>
+  <use href="#flap" transform="translate(0 2)" fill="#1731b4"/>
+  <use href="#flap" fill="url(#front)" stroke="url(#rim)" stroke-width="1.2"/>
+  <path fill="#0d42c8" opacity=".35" d="M41 84Q38 83 41 81L83 60 73 104Q72 107 70 104L60 87Z"/>
+  <path fill="white" d="M41 81Q38 80 41 78L83 57Q86 55 85 59L73 101Q72 104 70 101L60 84Z"/>
+  <path fill="#b5e2ff" d="M60 84 84.5 56.8 73 101Q72 104 70 101Z"/>
+</svg>
