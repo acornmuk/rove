@@ -44,7 +44,7 @@ void Window::bind(GtkSignalListItemFactory*,GtkListItem*item,void*){
     W icon=gtk_widget_get_first_child(b);gtk_widget_queue_draw(icon);
     W text=gtk_widget_get_next_sibling(icon);set(text,a->text);gtk_widget_set_tooltip_text(b,a->text.c_str());
     if(auto date=gtk_widget_get_next_sibling(text)){
-        set(date,a->date);set(gtk_widget_get_next_sibling(date),a->dir?"—":sizeText(a->size));
+        set(date,a->dateText());set(gtk_widget_get_next_sibling(date),a->dir?"—":sizeText(a->size));
     }
 }
 GtkListItem* Window::hit(W view,double x,double y){

@@ -8,7 +8,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 장치 변경 감지, 마운트 창 | `storage/panel.cpp` → `StorageService`, `watchStorage`, `drawStorage` | `ui/sidebar.cpp` |
 | 바로가기, 즐겨찾기, 장치 행 | `ui/sidebar.cpp` → `sidebar`, `updateSidebar`, `togglePin` | `ui/navigation.cpp` → `header` |
 | 경로 이동, 뒤로, 선택, 열기 | `ui/navigation.cpp` → `go`, `travel`, `selected`, `open` | `files/load.cpp` |
-| 폴더 읽기, 파일명 | `files/catalog.cpp` → `scan` | `files/catalog.hpp` → `Entry`, `Catalog` |
+| 폴더 읽기, 파일명, 숨김 판정, 수정일 표시 | `files/catalog.cpp` → `scan`, `Entry::dateText` | `files/catalog.hpp` → `Entry`, `Catalog` |
 | 공통 보기·특수 폴더 보기, 폴더별 정렬 | `files/preferences.cpp` → `viewScope`, `viewName`, `folderPreferences`, `rememberOrder`, `rememberView` | `files/load.cpp` → `load(true)`, `ui/view.cpp` → `buildView` |
 | 정렬 기준·방향, 동점 처리 | `files/sort.cpp` → `sortRows` | `files/sort.hpp` → `Order` |
 | 정렬 메뉴·열 제목·방향 표시 | `ui/sort.cpp` → `choices`, `sortControls`, `sortMenu`, `updateSort` | `files/load.cpp` → `chooseOrder`, `arrange`, `showRows` |
@@ -35,6 +35,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - 일반 폴더와 특수 폴더 하위 디렉터리는 마지막으로 선택한 일반 보기를 공유한다. `changeView`는 현재 창만 즉시 바꾸고 같은 `viewScope`인 다른 창에는 `pendingView`로 최신 보기만 예약한다. `syncViews`의 공유 유휴 작업(`G_PRIORITY_DEFAULT_IDLE`)이 한 번에 보이는 창 하나씩 `applyPendingView`를 호출한다. 숨겨지거나 최소화된 창은 `map`, `notify::is-active`, 서피스의 `notify::state`에서 다시 보일 때 적용한다. 폴더를 이동하면 `load(true)`가 예약을 지우므로 이전 범위의 보기는 적용되지 않는다. 다른 창을 활성화하지 않으며 목록에 있던 포커스는 새 보기에서 유지한다. `stop`은 예약과 서피스 신호를 해제하고 남은 대상이 없으면 유휴 작업을 제거한다. 정렬 기준과 방향은 모든 폴더에서 경로별로 유지한다.
 - 상위 폴더 이동(`go`)이나 생성·이름 변경·단일 붙여넣기 성공(`work`) 시 `revealPath`에 대상 경로를 넣는다. `load`가 최신 결과를 적용할 때 현재 필터를 통과한 행에서만 선택을 복원하고 `reveal`로 표시한다. 보기 전환은 첫 선택 위치를 사용한다.
 - 검색 Enter는 `applySearch`를 즉시 적용하고 첫 결과로 초점을 이동한다. Esc는 `ui/commands.cpp`의 `key`에서 메뉴, 주소 입력, 검색, 선택 순으로 해제한다. `status`의 단일 선택 정보는 `Entry`에서 가져온다.
+- `scan`은 이름이 `.`으로 시작하거나 `~`로 끝나는 항목과 폴더의 `.hidden` 파일에 적힌 항목(`standard::is-hidden`)을 `Entry::hidden`으로 표시한다. 수정일은 `Entry::modifiedSec`만 저장하고 `bind`와 `status`가 `Entry::dateText`를 처음 호출할 때 문자열로 만들어 `Entry::date`에 보관한다. `dateText`는 메인 스레드에서만 호출한다.
 - `scan`과 `work`는 작업 스레드에서 실행한다. 화면 변경은 `ui/widgets.cpp`의 `post`로 메인 루프에 보낸다. 완료 시 약한 참조와 `closed`를 검사하고 조회 결과는 현재 `cancel` 토큰과 일치할 때만 적용한다.
 - `copy`(및 드래그)의 `provider`는 경로 목록만 보관하는 `RovePathProvider`를 만든다. 줄바꿈 구분 파일 경로(`G_TYPE_STRING`)와 `GDK_TYPE_FILE_LIST`는 요청받은 형식만 `get_value`에서 생성한다. `paste`와 드롭은 `work → transfer`를 공유한다. 드롭은 복사이며 잘라내기 판정은 `isCut`에서 약한 참조 `cutData`와 현재 클립보드 공급자를 비교한다. 클립보드 내용이 바뀌면 이전 공급자는 해제되고 잘라내기도 취소된다. 덮어쓰기와 하위 폴더 재귀 복사를 막는다. 일괄 작업 실패 시 이미 처리한 항목은 남는다.
 - 앱 시작 시 `installTheme`가 Ubuntu의 `org.gnome.desktop.interface color-scheme` 변경을 구독한다. `prefer-dark`일 때만 기본 CSS 뒤에 다크 색상을 적용한다. 새 창과 대화상자에는 `rove` 클래스를 붙인다.

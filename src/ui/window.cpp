@@ -53,7 +53,7 @@ void Window::status(){
     if(count==1&&!busy&&!loading){
         auto item=g_list_model_get_item(G_LIST_MODEL(sel),gtk_bitset_get_minimum(bits));
         auto a=entry(item);
-        detail=a->text+"   ·   "+(a->dir?"폴더":sizeText(a->size))+"   ·   "+a->date;
+        detail=a->text+"   ·   "+(a->dir?"폴더":sizeText(a->size))+"   ·   "+a->dateText();
         g_object_unref(item);
     }else if(count)detail=to_string(count)+"개 선택";
     gtk_bitset_unref(bits);
