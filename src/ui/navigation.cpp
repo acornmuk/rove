@@ -40,9 +40,10 @@ void Window::header(){
         add(crumbs,b);
     }
 }
-string Window::full(Entry *a){return (fs::path(path)/a->name).string();}
+string Window::full(Entry *a){return path=="/"?"/"+a->name:path+"/"+a->name;}
 Paths Window::selected(bool namesOnly){
     auto bits=gtk_selection_model_get_selection(GTK_SELECTION_MODEL(sel));GtkBitsetIter it;guint i;Paths paths;
+    paths.reserve(gtk_bitset_get_size(bits));
     for(bool ok=gtk_bitset_iter_init_first(&it,bits,&i);ok;ok=gtk_bitset_iter_next(&it,&i)){
         auto item=g_list_model_get_item(G_LIST_MODEL(sel),i);paths.push_back(namesOnly?entry(item)->name:full(entry(item)));g_object_unref(item);
     }

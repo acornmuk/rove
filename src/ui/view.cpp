@@ -63,13 +63,13 @@ void Window::reveal(guint index){
     gtk_grid_view_scroll_to(GTK_GRID_VIEW(view),index,GTK_LIST_SCROLL_FOCUS,nullptr);
 }
 static guint viewSync=0;
-static Window* instance(gpointer window){
+Window* Window::instance(gpointer window){
     auto data=static_cast<shared_ptr<Window>*>(g_object_get_data(G_OBJECT(window),"instance"));
     return data&&!(*data)->closed?data->get():nullptr;
 }
 static Window* nextPending(){
     for(auto node=gtk_application_get_windows(app);node;node=node->next)
-        if(auto s=instance(node->data);s&&s->pendingView&&s->visible())return s;
+        if(auto s=Window::instance(node->data);s&&s->pendingView&&s->visible())return s;
     return nullptr;
 }
 bool Window::visible(){
@@ -92,7 +92,7 @@ void Window::syncViews(){
 void Window::applyPendingView(){
     if(closed||!pendingView)return;
     auto mode=*exchange(pendingView,nullopt);
-    if(viewMode!=mode&&folderPreferences(path).view==mode)buildView(mode,false);
+    if(viewMode!=mode)buildView(mode,false);
 }
 void Window::changeView(ViewMode mode){
     if(view&&viewMode==mode&&!pendingView){gtk_widget_grab_focus(view);return;}
@@ -157,7 +157,8 @@ W Window::createView(ViewMode mode){
         if(files.empty()||s->busy)return false;
         auto dir=s->path;
         if(auto item=hit(s->view,x,y)){
-            auto a=entry(gtk_list_item_get_item(item));if(a->dir)dir=s->full(a);
+            auto obj=gtk_list_item_get_item(item);auto a=obj?entry(obj):nullptr;
+            if(a&&a->dir)dir=s->full(a);
         }
         s->work([=]{for(auto &f:files)transfer(f,fs::path(dir)/base(f),false);});return true;
     }),this);

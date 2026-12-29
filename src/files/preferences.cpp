@@ -1,6 +1,7 @@
 #include "files/preferences.hpp"
 #include "defaults.hpp"
 #include <thread>
+#include <utility>
 
 namespace rove {
 std::optional<GUserDirectory> viewScope(const string& path){
@@ -45,6 +46,7 @@ string group(const string& path){
 struct Preferences {
     const fs::path location=fs::path(g_get_user_config_dir())/"rove"/"folders.ini";
     GKeyFile* entries=g_key_file_new();
+    GApplication* held=nullptr;
     bool pending=false,dirty=false;
 
     Preferences(){
@@ -61,7 +63,10 @@ struct Preferences {
         dirty=true;
         if(pending)return;
         pending=true;
-        g_application_hold(g_application_get_default());
+        if(auto current=g_application_get_default()){
+            held=G_APPLICATION(g_object_ref(current));
+            g_application_hold(held);
+        }
         g_timeout_add(defaults::preferencesMs,[](void* p)->gboolean{
             static_cast<Preferences*>(p)->save();
             return G_SOURCE_REMOVE;
@@ -71,18 +76,23 @@ struct Preferences {
         dirty=false;
         gsize length;
         std::unique_ptr<char,decltype(&g_free)> data(g_key_file_to_data(entries,&length,nullptr),g_free);
-        std::thread([this,data=std::move(data),length]{
-            g_mkdir_with_parents(location.parent_path().c_str(),0700);
+        fs::path target=location;
+        std::thread([this,target=std::move(target),data=std::move(data),length]{
+            g_mkdir_with_parents(target.parent_path().c_str(),0700);
             GError* error=nullptr;
-            if(!g_file_set_contents_full(location.c_str(),data.get(),length,
+            if(!g_file_set_contents_full(target.c_str(),data.get(),length,
                     G_FILE_SET_CONTENTS_CONSISTENT,0600,&error)){
                 g_warning("폴더 설정 저장 실패: %s",error->message);
                 g_error_free(error);
             }
             post([this]{
                 pending=false;
+                auto previous=std::exchange(held,nullptr);
                 if(dirty)changed();
-                g_application_release(g_application_get_default());
+                if(previous){
+                    g_application_release(previous);
+                    g_object_unref(previous);
+                }
             });
         }).detach();
     }

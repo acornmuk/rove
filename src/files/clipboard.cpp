@@ -7,6 +7,7 @@ using namespace std;
 
 Paths unpack(GdkFileList *list){
     Paths paths;
+    if(!list)return paths;
     for(auto n=gdk_file_list_get_files(list);n;n=n->next){
         auto p=take(g_file_get_path(G_FILE(n->data)));
         if(!p.empty())paths.push_back(p);
@@ -15,6 +16,9 @@ Paths unpack(GdkFileList *list){
 }
 string joinPaths(const Paths &paths){
     string value;
+    size_t length=0;
+    for(auto &path:paths)length+=path.size()+1;
+    value.reserve(length);
     for(size_t i=0;i<paths.size();i++){
         if(i)value+='\n';
         value+=display(paths[i]);

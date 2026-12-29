@@ -1,5 +1,6 @@
 #include "window.hpp"
 #include "defaults.hpp"
+#include <utility>
 
 namespace rove {
 using namespace std;
@@ -45,7 +46,7 @@ void Window::updateStorage(){
     sidebar();drawStorage();
 }
 void Window::storageChanged(){
-    if(storageTimer)return;
+    if(closed||storageTimer)return;
     storageTimer=g_timeout_add(defaults::storageMs,[](void*p)->gboolean{
         auto s=(Window*)p;s->storageTimer=0;s->updateStorage();return false;
     },this);
@@ -64,9 +65,9 @@ void Window::watchStorage(){
 }
 
 void Window::unwatchStorage(){
-    if(storageTimer)g_source_remove(storageTimer);
-    g_signal_handlers_disconnect_by_data(volumes,this);
-    g_signal_handlers_disconnect_by_data(mountEvents,this);
+    if(auto id=exchange(storageTimer,0))g_source_remove(id);
+    if(volumes)g_signal_handlers_disconnect_by_data(volumes,this);
+    if(mountEvents)g_signal_handlers_disconnect_by_data(mountEvents,this);
     g_clear_object(&volumes);g_clear_object(&mountEvents);
 }
 } // namespace rove

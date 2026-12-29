@@ -7,6 +7,7 @@
 #include <gio/gunixmounts.h>
 
 namespace rove {
+struct SidebarItem { W button; string dir; bool prefix; };
 struct Window:std::enable_shared_from_this<Window>{
     W win,rail,crumbs,back,next,pin,title,search,address,view=nullptr,views,pane,columns,gridBtn,listBtn,compactBtn,foot,total,notice,empty,emptyText,emptyAction,emptyIcon,spin,sortBtn;
     W popup=nullptr,storageWindow=nullptr,storageRows=nullptr;
@@ -14,14 +15,15 @@ struct Window:std::enable_shared_from_this<Window>{
     GUnixMountMonitor *mountEvents=nullptr;
     vector<Disk> devices;
     guint storageTimer=0;
-    GtkMultiSelection *sel;
+    GtkMultiSelection *sel=nullptr;
     GListStore *store;
     GtkCustomFilter *filter;
     GFileMonitor *monitor=nullptr;
     GCancellable *cancel=nullptr;
     guint timer=0,refresh=0;
     string path,query,revealPath,loadError;
-    Paths history,pins;
+    Paths history;
+    vector<SidebarItem> sidebarItems;
     int cursor=-1;
     Order order;
     shared_ptr<Catalog> catalog;
@@ -37,8 +39,9 @@ struct Window:std::enable_shared_from_this<Window>{
     std::optional<ViewMode> pendingView;
     gulong surfaceState=0;
     bool downloads=false,hidden=false,loading=false,dirty=false,busy=false,closed=false;
-    ~Window(){g_object_unref(sel);}
+    ~Window();
     void stop();
+    void release();
     void message(string s);
     void status();
     void applySearch();
@@ -57,6 +60,7 @@ struct Window:std::enable_shared_from_this<Window>{
     void storageChanged();
     void watchStorage();
     void sidebar();
+    void updateSidebar();
     void togglePin();
     string full(Entry *a);
     Paths selected(bool namesOnly=false);
@@ -75,13 +79,13 @@ struct Window:std::enable_shared_from_this<Window>{
     static GtkListItem* hit(W view,double x,double y);
     void changeView(ViewMode mode);
     bool visible();
+    static Window* instance(gpointer window);
     static void syncViews();
     void applyPendingView();
     void unwatchSurface();
     void buildView(ViewMode mode,bool focus=true);
     bool key(guint k,GdkModifierType mods);
     static void create(string dir);
-    void readPins();
     void build();
     void unwatchStorage();
 };

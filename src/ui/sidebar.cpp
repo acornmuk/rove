@@ -6,12 +6,26 @@ using namespace std;
 
 static const string config=string(g_get_user_config_dir())+"/rove/";
 static const string pinsFile=config+"pins";
-bool Window::pinned(){return find(pins.begin(),pins.end(),path)!=pins.end();}
+static Paths& sharedPins(){
+    static Paths pins=[]{
+        Paths saved;
+        char *buf=nullptr;gsize length=0;
+        if(g_file_get_contents(pinsFile.c_str(),&buf,&length,nullptr)){
+            for(size_t i=0;i<length;){string val=buf+i;if(!val.empty())saved.push_back(val);i+=val.size()+1;}
+            g_free(buf);
+        }
+        return saved;
+    }();
+    return pins;
+}
+bool Window::pinned(){auto &pins=sharedPins();return find(pins.begin(),pins.end(),path)!=pins.end();}
 void Window::sidebar(){
+    sidebarItems.clear();
     clearBox(rail);
-    readPins();
+    auto &pins=sharedPins();
     auto shortcut=[this](string icon,string name,string dir){
-        auto b=add(rail,btn(icon,display(dir),[this,dir]{go(dir);},name));active(b,path==dir);
+        auto b=add(rail,btn(icon,display(dir),[this,dir]{go(dir);},name));
+        sidebarItems.push_back({b,dir,false});
     };
     add(rail,label("바로가기","section"));
     shortcut("user-home-symbolic","홈",home);
@@ -38,7 +52,7 @@ void Window::sidebar(){
         auto text=add(row,box(2,true),true);
         add(text,clipped(label(d.kind+" · "+d.name),14));
         add(text,label(base(d.source)+" · "+d.state(),"dim"));
-        active(b,!dir.empty()&&(path==dir||path.starts_with(dir+"/")));
+        if(!dir.empty())sidebarItems.push_back({b,dir,true});
     }
     if(!pins.empty())add(rail,label("즐겨찾기","section"));
     for(auto &p:pins)shortcut("starred-symbolic",display(base(p)),p);
@@ -46,22 +60,23 @@ void Window::sidebar(){
     shortcut("drive-harddisk-symbolic","컴퓨터","/");
     for(auto &d:devices)if(!d.external&&d.path!="/"&&!d.path.starts_with("/boot/")&&!d.path.empty())
         shortcut(d.icon(),d.name,d.path);
+    updateSidebar();
+}
+void Window::updateSidebar(){
+    for(auto &item:sidebarItems){
+        bool inside=item.prefix&&path.size()>item.dir.size()&&path[item.dir.size()]=='/'&&path.starts_with(item.dir);
+        active(item.button,path==item.dir||inside);
+    }
 }
 void Window::togglePin(){
-    readPins();
+    auto &pins=sharedPins();
     if(pinned())erase(pins,path);else pins.push_back(path);
     string data;
     for(auto &p:pins)data+=p+'\0';
     g_mkdir_with_parents(config.c_str(),0700);
     if(!g_file_set_contents(pinsFile.c_str(),data.data(),data.size(),nullptr))message("즐겨찾기를 저장할 수 없습니다");
     header();sidebar();
-}
-void Window::readPins(){
-    pins.clear();
-    char *buf=nullptr;gsize length=0;
-    if(g_file_get_contents(pinsFile.c_str(),&buf,&length,nullptr)){
-        for(size_t i=0;i<length;){string val=buf+i;if(!val.empty())pins.push_back(val);i+=val.size()+1;}
-        g_free(buf);
-    }
+    for(auto node=gtk_application_get_windows(app);node;node=node->next)
+        if(auto other=instance(node->data);other&&other!=this){other->header();other->sidebar();}
 }
 } // namespace rove

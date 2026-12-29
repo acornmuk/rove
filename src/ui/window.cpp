@@ -5,16 +5,24 @@
 namespace rove {
 using namespace std;
 
+Window::~Window(){
+    if(!closed)release();
+    g_clear_object(&sel);
+}
+void Window::release(){
+    unwatchStorage();
+    if(auto id=exchange(timer,0))g_source_remove(id);
+    if(auto id=exchange(refresh,0))g_source_remove(id);
+    if(cancel){g_cancellable_cancel(cancel);g_clear_object(&cancel);}
+    g_clear_object(&monitor);
+}
 void Window::stop(){
+    if(closed)return;
     closed=true;
     pendingView.reset();
     syncViews();
     unwatchSurface();
-    unwatchStorage();
-    if(timer)g_source_remove(timer);
-    if(refresh)g_source_remove(refresh);
-    if(cancel){g_cancellable_cancel(cancel);g_clear_object(&cancel);}
-    g_clear_object(&monitor);
+    release();
     closeMenu();
 }
 void Window::unwatchSurface(){
@@ -23,6 +31,7 @@ void Window::unwatchSurface(){
     if(id&&surface)g_signal_handler_disconnect(surface,id);
 }
 void Window::message(string s){
+    if(closed)return;
     if(timer)g_source_remove(timer);
     set(notice,display(s));gtk_widget_set_visible(notice,true);
     timer=g_timeout_add(defaults::noticeMs,[](void*p)->gboolean{
@@ -67,6 +76,7 @@ void Window::create(string dir){
     s->build();s->go(dir);gtk_window_present(GTK_WINDOW(s->win));
 }
 void Window::build(){
+    g_signal_connect(win,"destroy",G_CALLBACK(+[](W,void*p){((Window*)p)->stop();}),this);
     store=g_list_store_new(G_TYPE_OBJECT);
     filter=gtk_custom_filter_new([](void*obj,void*p)->gboolean{
         auto a=entry(obj);auto s=(Window*)p;
@@ -83,7 +93,7 @@ void Window::build(){
     auto image=add(logo,gtk_image_new_from_icon_name(ROVE_APP_ID));gtk_image_set_pixel_size(GTK_IMAGE(image),32);
     add(logo,label("Rove"));
     rail=box(3,true);add(side,scroll(rail));
-    watchStorage();
+    watchStorage();sidebar();
     add(side,btn("drive-multidisk-symbolic","",[this]{showStorage();},"마운트 현황"));
     add(side,btn("window-new-symbolic","Ctrl+N",[this]{create(path);},"새 창"));
     W main=add(root,box(0,true),true);
@@ -179,6 +189,6 @@ void Window::build(){
             auto s=(Window*)p;if(s->visible())s->applyPendingView();
         }),p);
     }),this);
-    g_signal_connect(win,"unrealize",G_CALLBACK(+[](W,void*p){((Window*)p)->unwatchSurface();}),this);
+    g_signal_connect(win,"unrealize",G_CALLBACK(+[](W,void*p){auto s=(Window*)p;s->closeMenu();s->unwatchSurface();}),this);
 }
 } // namespace rove

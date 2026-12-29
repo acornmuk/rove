@@ -8,6 +8,7 @@ namespace rove {
 using namespace std;
 
 void Window::schedule(){
+    if(closed)return;
     if(loading||busy){dirty=true;return;}
     if(refresh)return;
     refresh=g_timeout_add(defaults::refreshMs,[](void*p)->gboolean{auto s=(Window*)p;s->refresh=0;s->load(false);return false;},this);
@@ -18,6 +19,7 @@ void Window::load(bool reset){
     cancel=g_cancellable_new();
     dirty=false;loadError.clear();
     if(reset){
+        pendingView.reset();syncViews();
         g_clear_object(&monitor);
         gtk_editable_set_text(GTK_EDITABLE(search),"");
         query.clear();
@@ -28,7 +30,7 @@ void Window::load(bool reset){
         order=prefs.order;
         updateSort();
         if(!view||viewMode!=prefs.view)buildView(prefs.view);
-        sidebar();header();
+        updateSidebar();header();
     }
     arrange(reset?Update::Navigate:Update::Refresh);
     status();

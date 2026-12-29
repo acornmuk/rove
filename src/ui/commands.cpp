@@ -1,14 +1,18 @@
 #include "window.hpp"
 #include "files/clipboard.hpp"
+#include <utility>
 
 namespace rove {
 using namespace std;
 
 void Window::closeMenu(){
-    if(popup){gtk_widget_unparent(popup);popup=nullptr;}
+    if(W p=exchange(popup,nullptr))gtk_widget_unparent(p);
 }
 void Window::menu(W anchor,double x,double y,bool sorting){
     closeMenu();popup=gtk_popover_new();gtk_widget_set_parent(popup,anchor);
+    g_signal_connect(popup,"closed",G_CALLBACK(+[](GtkPopover *p,void *data){
+        auto s=(Window*)data;if(s->popup==GTK_WIDGET(p))s->closeMenu();
+    }),this);
     W b=box(2,true);gtk_popover_set_child(GTK_POPOVER(popup),b);
     if(!sorting){
         GdkRectangle r{int(x),int(y),1,1};gtk_popover_set_pointing_to(GTK_POPOVER(popup),&r);
