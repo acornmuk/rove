@@ -3,14 +3,14 @@
 namespace rove {
 using namespace std;
 
-void Window::go(string dir,bool record){
+void Window::go(string dir,bool record,string reveal){
     if(dir.empty())return;
     if(dir=="~"||dir.starts_with("~/"))dir=home+dir.substr(1);
     dir=take(g_canonicalize_filename(dir.c_str(),path.empty()?nullptr:path.c_str()));
     if(record&&dir!=path){
         history.resize(++cursor);history.push_back(dir);
     }
-    revealPath=dir!=path&&fs::path(path).parent_path()==dir?path:"";
+    revealPath=!reveal.empty()?move(reveal):(dir!=path&&fs::path(path).parent_path()==dir?path:"");
     gtk_widget_set_visible(notice,false);
     path=dir;
     load(true);location(false);

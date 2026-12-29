@@ -68,12 +68,24 @@ void Window::status(){
         gtk_button_set_label(GTK_BUTTON(emptyAction),failed?"다시 시도":filtered?"검색 지우기":"새 폴더");
     }
 }
-void Window::create(string dir){
+static bool isHiddenPath(const string &target){
+    auto name=base(target);
+    if(name.starts_with('.')||name.ends_with('~'))return true;
+    auto info=g_file_query_info(file(target).get(),"standard::is-hidden",G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,nullptr,nullptr);
+    bool flag=info&&g_file_info_get_is_hidden(info);
+    g_clear_object(&info);
+    return flag;
+}
+void Window::create(string dir,string reveal,string startupId){
     auto s=make_shared<Window>();
     s->win=style(gtk_application_window_new(app),"rove");
     g_object_set_data_full(G_OBJECT(s->win),"instance",new shared_ptr<Window>(s),[](void*p){delete (shared_ptr<Window>*)p;});
     g_signal_connect(s->win,"close-request",G_CALLBACK(+[](GtkWindow*,void*p)->gboolean{((Window*)p)->stop();return false;}),s.get());
-    s->build();s->go(dir);gtk_window_present(GTK_WINDOW(s->win));
+    s->build();
+    if(!reveal.empty()&&isHiddenPath(reveal))s->hidden=true;
+    s->go(move(dir),true,move(reveal));
+    if(!startupId.empty())gtk_window_set_startup_id(GTK_WINDOW(s->win),startupId.c_str());
+    gtk_window_present(GTK_WINDOW(s->win));
 }
 void Window::build(){
     g_signal_connect(win,"destroy",G_CALLBACK(+[](W,void*p){((Window*)p)->stop();}),this);

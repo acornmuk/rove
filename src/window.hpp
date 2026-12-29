@@ -44,7 +44,7 @@ struct Window:std::enable_shared_from_this<Window>{
     guint firstSelected();
     void schedule();
     void load(bool reset);
-    void go(string dir,bool record=true);
+    void go(string dir,bool record=true,string reveal={});
     void travel(int delta);
     void location(bool show);
     bool pinned();
@@ -81,7 +81,7 @@ struct Window:std::enable_shared_from_this<Window>{
     void unwatchSurface();
     void buildView(ViewMode mode,bool focus=true);
     bool key(guint k,GdkModifierType mods);
-    static void create(string dir);
+    static void create(string dir,string reveal={},string startupId={});
     void build();
 };
 } // namespace rove

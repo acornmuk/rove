@@ -22,6 +22,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 폴더·파일 그림 | `ui/icons.cpp` → `drawIcon` | `ui/theme.cpp`의 `.folder-icon`이 다크 모드에서 `@rove_accent`를 사용한다. |
 | 밝은·어두운 테마, 공통 위젯 | `ui/theme.cpp` → `baseCss`, `darkCss`, `applyTheme` | `ui/widgets.cpp` |
 | 앱 시작·종료, 새 창 | `main.cpp` → `main` | `ui/window.cpp` → `create`, `stop`, `release` |
+| D-Bus 파일 탐색기 서비스(`Show in Files`) | `files/filemanager.cpp` → `registerFileManager`, `unregisterFileManager` | `main.cpp`, `ui/window.cpp` → `create` |
 
 ## 경계와 호출 순서
 
@@ -42,6 +43,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - 모든 창은 `storage/panel.cpp`의 `StorageService` 하나로 볼륨·마운트 감시, 지연 타이머, 장치 목록을 공유한다. `watchStorage`가 창을 등록하고 첫 창에서 `start`로 감시와 최초 조회를 시작한다. 이후 여는 창은 캐시된 `storageDevices()`를 읽는다. 장치 이벤트는 `schedule → refresh → storageList → 각 창의 sidebar/drawStorage` 순으로 처리하며 조회는 창 수와 관계없이 한 번이다. `updateStorage`도 `refresh`를 호출해 모든 창을 갱신한다. 마운트 표에 GIO 미마운트 이동식 볼륨을 합친다. 빈 `Disk::path`는 미마운트다. 장치 종류는 `DiskKind`로 구분하고 한글 이름은 `kindName`에서만 정한다. 이동식 장치가 앞에 오도록 정렬한다. 창이 닫히면 `stop → release → unwatchStorage`에서 등록을 해제하고, 마지막 창이면 타이머·신호·감시 객체·장치 목록을 정리한다.
 - `sidebar`는 `build`, `StorageService::refresh`, `togglePin`에서만 행을 다시 만들고 버튼과 경로를 `sidebarItems`에 기록한다. `updateSidebar`는 디스크 조회나 위젯 생성 없이 `active` 클래스만 바꾼다. 즐겨찾기는 `sharedPins`가 처음 사용할 때 한 번 읽어 모든 창이 공유한다. `togglePin`은 메모리와 파일을 갱신하고 열린 모든 창의 `header`와 `sidebar`를 다시 그린다.
 - `stop`은 `close-request`와 `destroy`에서 호출되며 한 번만 실행된다. GTK는 `unrealize` → 자식 위젯 해제 → 창의 `destroy` 순으로 처리하므로 메뉴는 부모 위젯이 남아 있는 `unrealize`에서 `closeMenu`로 해제한다. 메뉴가 닫히면 `closed` 신호에서도 `closeMenu`를 호출한다. `stop` 없이 소멸하면 `~Window`가 `release`로 타이머·감시·취소 토큰을 정리한다.
+- 앱 시작(`startup`) 시 `registerFileManager`가 세션 D-Bus에 `/org/freedesktop/FileManager1` 객체를 등록하고 `org.freedesktop.FileManager1` 이름을 점유한다(`ShowFolders`, `ShowItems`, `ShowItemProperties`). `ShowItems`와 파일 경로가 전달된 `open`은 부모 폴더를 열고 대상 항목을 `revealPath`로 선택·스크롤하며, 대상이 숨김 항목이면 해당 창의 숨김 파일 표시를 켠다. 종료(`shutdown`) 시 `unregisterFileManager`가 이름 점유와 객체 등록을 해제한다.
 
 ## 고정값과 환경 의존성
 
@@ -52,7 +54,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | `ui/sidebar.cpp` | 홈과 기본 폴더는 GLib의 XDG 값이다. 바로가기 순서와 한글 이름은 `folders`에 있다. 즐겨찾기는 사용자 설정 디렉터리의 `rove/pins`에 NUL로 구분한 경로로 저장한다. 실행 중 파일을 직접 수정한 내용은 다시 읽지 않는다. |
 | `storage/devices.cpp` | `mediaRoots`는 /media/, /mnt/, /run/media/ 아래의 마운트를 포함한다. 그 밖에서는 일반 블록 장치를 선별한다. 다른 경로의 네트워크 마운트는 빠질 수 있다. Linux sysfs의 size 단위는 512바이트다. USB 리더는 SD 식별 정보가 없으면 USB로 보일 수 있다. |
 | `ui/theme.cpp`, `ui/icons.cpp`, `ui/commands.cpp` | 색상·글꼴, 확장자별 그림, 단축키와 한국어 문구는 코드에 있다. 앱 아이콘은 프로젝트 루트의 `rove.svg`다. |
-| 루트 `Makefile`, `rove.desktop.in` | `APP`에서 실행 ID·아이콘 이름·데스크톱 ID를 공급한다. 설치 위치는 `PREFIX`이며 기본값은 사용자 홈 아래 .local이다. |
+| 루트 `Makefile`, `rove.desktop.in`, `org.freedesktop.FileManager1.service.in` | `APP`에서 실행 ID·아이콘 이름·데스크톱 ID를 공급한다. 설치 위치는 `PREFIX`이며 기본값은 사용자 홈 아래 `.local`이다. `make install`은 바이너리·아이콘·데스크톱 파일과 사용자 D-Bus 서비스(`org.freedesktop.FileManager1.service`)를 설치하고, `make set-default`는 추가로 `inode/directory` 기본 앱을 Rove로 지정한다. |
 
 ## 빌드와 확인
 

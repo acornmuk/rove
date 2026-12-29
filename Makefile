@@ -24,10 +24,15 @@ build/%.o: src/%.cpp Makefile
 
 -include $(COMMON:.o=.d) build/main.d build/benchmark.d
 
-.PHONY: install
+.PHONY: install set-default
 install: rove
 	install -Dm755 rove "$(PREFIX)/bin/rove"
 	install -Dm644 rove.svg "$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg"
 	install -d "$(PREFIX)/share/applications"
 	sed 's|@BIN@|$(PREFIX)/bin/rove|;s|@APP@|$(APP)|' rove.desktop.in > "$(PREFIX)/share/applications/$(APP).desktop"
 	desktop-file-validate "$(PREFIX)/share/applications/$(APP).desktop"
+	install -d "$(PREFIX)/share/dbus-1/services"
+	sed 's|@BIN@|$(PREFIX)/bin/rove|' org.freedesktop.FileManager1.service.in > "$(PREFIX)/share/dbus-1/services/org.freedesktop.FileManager1.service"
+
+set-default: install
+	xdg-mime default $(APP).desktop inode/directory
