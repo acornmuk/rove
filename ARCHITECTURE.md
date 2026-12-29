@@ -9,7 +9,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 바로가기, 즐겨찾기, 장치 행 | `ui/sidebar.cpp` → `sidebar`, `updateSidebar`, `togglePin` | `ui/navigation.cpp` → `header` |
 | 경로 이동, 뒤로, 선택, 열기 | `ui/navigation.cpp` → `go`, `travel`, `selected`, `open` | `files/load.cpp` |
 | 폴더 읽기, 파일명 | `files/catalog.cpp` → `scan` | `files/catalog.hpp` → `Entry`, `Catalog` |
-| 공통 보기·특수 폴더 보기, 폴더별 정렬 | `files/preferences.cpp` → `viewScope`, `folderPreferences`, `rememberOrder`, `rememberView` | `files/load.cpp` → `load(true)`, `ui/view.cpp` → `buildView` |
+| 공통 보기·특수 폴더 보기, 폴더별 정렬 | `files/preferences.cpp` → `viewScope`, `viewName`, `folderPreferences`, `rememberOrder`, `rememberView` | `files/load.cpp` → `load(true)`, `ui/view.cpp` → `buildView` |
 | 정렬 기준·방향, 동점 처리 | `files/sort.cpp` → `sortRows` | `files/sort.hpp` → `Order` |
 | 정렬 메뉴·열 제목·방향 표시 | `ui/sort.cpp` → `choices`, `sortControls`, `sortMenu`, `updateSort` | `files/load.cpp` → `chooseOrder`, `arrange`, `showRows` |
 | 새로고침, 취소, 선택 복원 | `files/load.cpp` → `schedule`, `load` | `files/catalog.cpp` |
@@ -28,7 +28,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - `window.hpp`에 창별 GTK 참조와 상태가 있다. 각 기능의 `Window::` 구현은 표의 파일에 있다. `files/catalog`, `files/transfer`, `storage/devices`는 창 없이 호출할 수 있다. 공통 경로·문자열·GFile 도우미는 `common.hpp`에 있다.
 - 이동은 `go → load(true) → arrange → scan → sortRows → post → showRows → g_list_store_splice` 순이다. `load(false)`는 검색어를 유지하고 같은 폴더 내 원본 파일명으로 선택을 복원한다. `store → GtkFilterListModel → sel → view`에서 검색은 현재 폴더에만 적용된다.
 - `load(true)`는 `pendingView` 예약과 기존 행을 비우고 `folderPreferences(path)`로 정렬과 보기를 복원한다. 사이드바는 `updateSidebar`로 현재 위치 표시만 바꾼다. `buildView`는 최초 표시와 보기 유형이 달라질 때만 호출한다. 새로고침은 현재 상태를 유지한다.
-- `buildView`는 창의 GtkStack에서 해당 스크롤 창을 찾고, 처음 사용할 때만 `createView`로 만든다. 격자(`ViewMode::Grid`), 목록(`ViewMode::List`), 작은 목록(`ViewMode::Compact`) 세 보기 모두 GtkGridView를 쓴다. 목록·작은 목록은 한 열로 제한하고 행 안에 이름·수정일·크기 위젯을 배치한다. 작은 목록은 아이콘 크기를 18×18로 줄이고 행 여백·글꼴을 좁혀 표시한다(`compact`, `compact-view`). 열 수와 스택 표시 대상을 정한 뒤 모델을 연결해 초기 행 생성 비용을 줄인다. 세 보기는 `sel`을 공유하지만 표시 중인 보기에만 연결한다. 전환할 때 이전 보기의 모델을 해제하므로 숨겨진 보기는 모델 변경 신호를 받지 않는다. 다시 표시하면 첫 선택 위치로 이동하고, 선택이 없으면 처음부터 표시한다. 행 구성은 팩토리별 `setup<ViewMode>`에서 결정한다.
+- `buildView`는 창의 GtkStack에서 해당 스크롤 창을 찾고, 처음 사용할 때만 `createView`로 만든다. 격자(`ViewMode::Grid`), 목록(`ViewMode::List`), 작은 목록(`ViewMode::Compact`) 세 보기 모두 GtkGridView를 쓴다. 목록·작은 목록은 한 열로 제한하고 행 안에 이름·수정일·크기 위젯을 배치한다. 작은 목록은 아이콘 크기를 18×18로 줄이고 행 여백·글꼴을 좁혀 표시한다(`compact`, `compact-view`). 열 수와 스택 표시 대상을 정한 뒤 모델을 연결해 초기 행 생성 비용을 줄인다. 세 보기는 `sel`을 공유하지만 표시 중인 보기에만 연결한다. 전환할 때 이전 보기의 모델을 해제하므로 숨겨진 보기는 모델 변경 신호를 받지 않는다. 다시 표시하면 첫 선택 위치로 이동하고, 선택이 없으면 처음부터 표시한다. 행 구성은 팩토리별 `setup<ViewMode>`에서 결정한다. 보기 이름(`grid`/`list`/`compact`)은 `viewName`에서만 정하며 설정 저장, 스택 자식 이름, 벤치마크 출력이 함께 쓴다.
 - 직접 변경하면 `chooseOrder → rememberOrder`, `changeView → rememberView`에서 바뀐 항목만 기록한다. 창들은 메모리의 GKeyFile을 공유한다. `Preferences::changed`가 연속 변경을 모으고 `save`가 스냅샷을 백그라운드에서 교체한다. 저장 중 추가 변경은 다음 쓰기에 반영한다. 마지막 창을 닫아도 저장이 끝날 때까지 GApplication을 유지한다.
 - 정렬만 바꾸면 `chooseOrder → applyOrder → arrange`가 창의 `Catalog`를 작업 스레드로 이동해 디스크 조회 없이 순서만 바꾼다. GTK 모델은 기존 행 참조를 유지한다. 작업 중 추가 입력은 최신 `order`로 합쳐 결과 적용 전에 다시 정렬한다. 일반 폴더에서는 폴더를 먼저 표시한다. 크기·확장자 기준에서는 폴더끼리 이름순을 유지한다.
 - XDG 다운로드 폴더 자체는 수정 날짜 내림차순과 목록 보기가 기본이다. 이 위치에서 수정 날짜순일 때만 파일과 폴더를 함께 정렬한다. 수정 시각은 `Entry::modifiedUsec`에 마이크로초 단위로 저장한다. 사진·동영상은 각각 격자 보기가 기본이다. 세 위치는 GLib의 XDG 경로와 정확히 일치할 때만 독립적으로 보기를 기억한다. 홈과 일치하거나 비활성화된 경로는 제외한다.
@@ -65,6 +65,6 @@ make -sj4 rove benchmark
 make install PREFIX="$(mktemp -d)"
 ```
 
-기존 Rove가 실행 중이면 앱 ID가 같아 기존 프로세스가 요청을 받을 수 있다. 새 빌드의 화면은 별도 세션에서 확인하거나 기존 창을 닫은 후 확인한다. 벤치마크는 임시 폴더에 빈 파일 2만 개를 만들고 첫 조회(load)와 이름 역순 재정렬(resort)의 모델 준비 시간과 메인 루프 간격을 측정한다. 이후 20번 번갈아 전환하며 각 `buildView` 호출 직전부터 GTK 프레임 시계의 `after-paint`까지 측정한다. 괄호의 setup은 이 중 동기 호출 시간이다. 첫 목록 생성과 반복 전환을 구분한다. 모니터 표시 지연은 포함하지 않는다. 벤치마크는 `applyOrder`를 호출해 임시 경로를 사용자 설정에 기록하지 않는다.
+기존 Rove가 실행 중이면 앱 ID가 같아 기존 프로세스가 요청을 받을 수 있다. 새 빌드의 화면은 별도 세션에서 확인하거나 기존 창을 닫은 후 확인한다. 벤치마크는 임시 폴더에 빈 파일 2만 개를 만들고 첫 조회(load)와 이름 역순 재정렬(resort)의 모델 준비 시간과 메인 루프 간격을 측정한다. 이후 20번 번갈아 전환하며 각 `buildView` 호출 직전부터 GTK 프레임 시계의 `after-paint`까지 측정한다. 괄호의 setup은 이 중 동기 호출 시간이다. 첫 목록 생성과 반복 전환을 구분한다. 모니터 표시 지연은 포함하지 않는다. 벤치마크는 `applyOrder`를 호출해 임시 경로를 사용자 설정에 기록하지 않는다. 또한 `gtk_init` 전에 `XDG_CONFIG_HOME`을 임시 폴더로 바꾸고 종료할 때 지우므로 실제 사용자 설정과 관계없이 격자 보기와 이름 오름차순에서 시작한다. GLib은 설정 경로를 처음 읽을 때 고정하므로 전역 객체 초기화에서 `g_get_user_config_dir`를 호출하지 않는다.
 
 `src/files`, `src/storage`, `src/ui` 바로 아래의 cpp는 두 실행 파일에 자동 링크된다. 진입점은 각각 `src/main.cpp`와 루트 `benchmark.cpp`다. 헤더 의존성은 `build/**/*.d`에 생성된다.

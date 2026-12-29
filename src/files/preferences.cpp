@@ -24,11 +24,6 @@ constexpr struct {ViewMode mode;const char* name;} viewModes[]={
     {ViewMode::Grid,"grid"},{ViewMode::List,"list"},{ViewMode::Compact,"compact"}
 };
 
-const char* viewName(ViewMode mode){
-    for(auto choice:viewModes)if(choice.mode==mode)return choice.name;
-    return "grid";
-}
-
 std::optional<ViewMode> readView(GKeyFile* entries,const char* key){
     if(g_key_file_has_key(entries,key,"view",nullptr)){
         auto name=take(g_key_file_get_string(entries,key,"view",nullptr));
@@ -102,6 +97,11 @@ Preferences& preferences(){
     static Preferences store;
     return store;
 }
+}
+
+const char* viewName(ViewMode mode){
+    for(auto choice:viewModes)if(choice.mode==mode)return choice.name;
+    return "grid";
 }
 
 FolderPreferences folderPreferences(const string& path){

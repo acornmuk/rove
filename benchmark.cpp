@@ -3,16 +3,13 @@
 using namespace rove;
 using namespace std;
 static constexpr int fileCount=20000, warmupMs=400, sampleMs=5;
-static fs::path folder;
+static fs::path folder,configDir;
 static gint64 start,last,gap,setupTime;
 static shared_ptr<Window> test;
 static int switches;
 static void painted(GdkFrameClock *clock,void *loop);
 static ViewMode nextView(ViewMode mode){
     return mode==ViewMode::Grid?ViewMode::List:(mode==ViewMode::List?ViewMode::Compact:ViewMode::Grid);
-}
-static const char* viewLabel(ViewMode mode){
-    return mode==ViewMode::Grid?"grid":(mode==ViewMode::List?"list":"compact");
 }
 static gboolean switchView(void *loop){
     auto clock=gtk_widget_get_frame_clock(test->win);
@@ -25,11 +22,15 @@ static gboolean switchView(void *loop){
 static void painted(GdkFrameClock *clock,void *loop){
     auto elapsed=g_get_monotonic_time()-start;
     g_signal_handlers_disconnect_by_func(clock,(gpointer)painted,loop);
-    g_print("%s frame %.1f ms (setup %.1f ms)\n",viewLabel(test->viewMode),elapsed/1000.,setupTime/1000.);
+    g_print("%s frame %.1f ms (setup %.1f ms)\n",viewName(test->viewMode),elapsed/1000.,setupTime/1000.);
     if(++switches==20)g_main_loop_quit((GMainLoop*)loop);
     else g_timeout_add(100,switchView,loop);
 }
 int main(){
+    configDir=take(g_dir_make_tmp("rove-bench-cfg-XXXXXX",nullptr));
+    if(configDir.empty())return 1;
+    atexit([]{error_code error;fs::remove_all(configDir,error);});
+    g_setenv("XDG_CONFIG_HOME",configDir.c_str(),true);
     gtk_init();
     folder=take(g_dir_make_tmp("rove-bench-XXXXXX",nullptr));
     if(folder.empty())return 1;

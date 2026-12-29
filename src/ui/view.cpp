@@ -112,7 +112,7 @@ void Window::buildView(ViewMode mode,bool focus){
     W previous=view,target=gtk_window_get_focus(GTK_WINDOW(win));
     if(previous&&target&&(target==previous||gtk_widget_is_ancestor(target,previous)))focus=true;
     auto stack=GTK_STACK(views);
-    auto name=mode==ViewMode::Grid?"grid":(mode==ViewMode::List?"list":"compact");
+    auto name=viewName(mode);
     pane=gtk_stack_get_child_by_name(stack,name);
     if(!pane){
         pane=scroll(createView(mode));

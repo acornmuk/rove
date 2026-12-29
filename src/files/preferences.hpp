@@ -4,6 +4,7 @@
 
 namespace rove {
 enum class ViewMode { Grid, List, Compact };
+const char* viewName(ViewMode mode);
 struct FolderPreferences {
     Order order;
     ViewMode view=ViewMode::Grid;

@@ -4,13 +4,12 @@
 namespace rove {
 using namespace std;
 
-static const string config=string(g_get_user_config_dir())+"/rove/";
-static const string pinsFile=config+"pins";
+static fs::path pinsFile(){return fs::path(g_get_user_config_dir())/"rove"/"pins";}
 static Paths& sharedPins(){
     static Paths pins=[]{
         Paths saved;
         char *buf=nullptr;gsize length=0;
-        if(g_file_get_contents(pinsFile.c_str(),&buf,&length,nullptr)){
+        if(g_file_get_contents(pinsFile().c_str(),&buf,&length,nullptr)){
             for(size_t i=0;i<length;){string val=buf+i;if(!val.empty())saved.push_back(val);i+=val.size()+1;}
             g_free(buf);
         }
@@ -40,9 +39,9 @@ void Window::sidebar(){
     };
     for(auto &folder:folders){
         auto dir=g_get_user_special_dir(folder.id);
-    auto &devices=storageDevices();
         if(dir&&dir!=home)shortcut(folder.icon,folder.name,dir);
     }
+    auto &devices=storageDevices();
     if(!devices.empty()&&devices.front().external)add(rail,label("이동식 장치","section"));
     for(auto &d:devices)if(d.external){
         auto dir=d.path;
@@ -74,8 +73,9 @@ void Window::togglePin(){
     if(pinned())erase(pins,path);else pins.push_back(path);
     string data;
     for(auto &p:pins)data+=p+'\0';
-    g_mkdir_with_parents(config.c_str(),0700);
-    if(!g_file_set_contents(pinsFile.c_str(),data.data(),data.size(),nullptr))message("즐겨찾기를 저장할 수 없습니다");
+    auto target=pinsFile();
+    g_mkdir_with_parents(target.parent_path().c_str(),0700);
+    if(!g_file_set_contents(target.c_str(),data.data(),data.size(),nullptr))message("즐겨찾기를 저장할 수 없습니다");
     header();sidebar();
     for(auto node=gtk_application_get_windows(app);node;node=node->next)
         if(auto other=instance(node->data);other&&other!=this){other->header();other->sidebar();}
