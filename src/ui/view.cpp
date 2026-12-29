@@ -4,6 +4,7 @@
 #include "files/transfer.hpp"
 #include "defaults.hpp"
 #include "ui/icons.hpp"
+#include <utility>
 
 namespace rove {
 using namespace std;
@@ -33,7 +34,7 @@ void Window::setup(GtkSignalListItemFactory*,GtkListItem *item,void*p){
         auto s=(Window*)p;auto b=gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(source));
         auto item=(GtkListItem*)g_object_get_data(G_OBJECT(b),"row");
         if(!gtk_list_item_get_selected(item))gtk_selection_model_select_item(GTK_SELECTION_MODEL(s->sel),gtk_list_item_get_position(item),true);
-        auto files=s->selected();return files.empty()?nullptr:provider(files);
+        auto files=s->selected();return files.empty()?nullptr:provider(move(files));
     }),s);
     gtk_widget_add_controller(b,GTK_EVENT_CONTROLLER(drag));
 }
@@ -61,20 +62,55 @@ void Window::reveal(guint index){
     if(index==GTK_INVALID_LIST_POSITION)return;
     gtk_grid_view_scroll_to(GTK_GRID_VIEW(view),index,GTK_LIST_SCROLL_FOCUS,nullptr);
 }
+static guint viewSync=0;
+static Window* instance(gpointer window){
+    auto data=static_cast<shared_ptr<Window>*>(g_object_get_data(G_OBJECT(window),"instance"));
+    return data&&!(*data)->closed?data->get():nullptr;
+}
+static Window* nextPending(){
+    for(auto node=gtk_application_get_windows(app);node;node=node->next)
+        if(auto s=instance(node->data);s&&s->pendingView&&s->visible())return s;
+    return nullptr;
+}
+bool Window::visible(){
+    if(!gtk_widget_get_mapped(win))return false;
+    auto surface=gtk_native_get_surface(GTK_NATIVE(win));
+    return surface&&!(gdk_toplevel_get_state(GDK_TOPLEVEL(surface))&GDK_TOPLEVEL_STATE_MINIMIZED);
+}
+void Window::syncViews(){
+    bool needed=nextPending();
+    if(needed&&!viewSync){
+        viewSync=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,[](void*)->gboolean{
+            if(auto s=nextPending())s->applyPendingView();
+            if(nextPending())return G_SOURCE_CONTINUE;
+            viewSync=0;return G_SOURCE_REMOVE;
+        },nullptr,nullptr);
+    }else if(!needed&&viewSync){
+        g_source_remove(viewSync);viewSync=0;
+    }
+}
+void Window::applyPendingView(){
+    if(closed||!pendingView)return;
+    auto mode=*exchange(pendingView,nullopt);
+    if(viewMode!=mode&&folderPreferences(path).view==mode)buildView(mode,false);
+}
 void Window::changeView(ViewMode mode){
-    if(view&&viewMode==mode){gtk_widget_grab_focus(view);return;}
+    if(view&&viewMode==mode&&!pendingView){gtk_widget_grab_focus(view);return;}
     rememberView(path,mode);
     buildView(mode);
     auto scope=viewScope(path);
     for(auto node=gtk_application_get_windows(app);node;node=node->next){
-        auto instance=static_cast<shared_ptr<Window>*>(g_object_get_data(G_OBJECT(node->data),"instance"));
-        if(!instance)continue;
-        auto& other=**instance;
-        if(other.viewMode!=mode&&viewScope(other.path)==scope)other.buildView(mode,false);
+        auto other=instance(node->data);
+        if(!other||other==this||viewScope(other->path)!=scope)continue;
+        if(other->viewMode==mode)other->pendingView.reset();
+        else other->pendingView=mode;
     }
+    syncViews();
 }
 void Window::buildView(ViewMode mode,bool focus){
-    closeMenu();viewMode=mode;
+    closeMenu();viewMode=mode;pendingView.reset();
+    W previous=view,target=gtk_window_get_focus(GTK_WINDOW(win));
+    if(previous&&target&&(target==previous||gtk_widget_is_ancestor(target,previous)))focus=true;
     auto stack=GTK_STACK(views);
     auto name=mode==ViewMode::Grid?"grid":(mode==ViewMode::List?"list":"compact");
     pane=gtk_stack_get_child_by_name(stack,name);
@@ -86,7 +122,9 @@ void Window::buildView(ViewMode mode,bool focus){
     active(gridBtn,mode==ViewMode::Grid);active(listBtn,mode==ViewMode::List);active(compactBtn,mode==ViewMode::Compact);
     gtk_widget_set_visible(columns,mode!=ViewMode::Grid);
     gtk_stack_set_visible_child(stack,pane);
-    gtk_grid_view_set_model(GTK_GRID_VIEW(view),GTK_SELECTION_MODEL(sel));
+    if(previous&&previous!=view)gtk_grid_view_set_model(GTK_GRID_VIEW(previous),nullptr);
+    if(gtk_grid_view_get_model(GTK_GRID_VIEW(view))!=GTK_SELECTION_MODEL(sel))
+        gtk_grid_view_set_model(GTK_GRID_VIEW(view),GTK_SELECTION_MODEL(sel));
     if(focus)gtk_widget_grab_focus(view);
     reveal(firstSelected());
 }

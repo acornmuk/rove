@@ -1,17 +1,26 @@
 #include "window.hpp"
 #include "defaults.hpp"
+#include <utility>
 
 namespace rove {
 using namespace std;
 
 void Window::stop(){
     closed=true;
+    pendingView.reset();
+    syncViews();
+    unwatchSurface();
     unwatchStorage();
     if(timer)g_source_remove(timer);
     if(refresh)g_source_remove(refresh);
     if(cancel){g_cancellable_cancel(cancel);g_clear_object(&cancel);}
     g_clear_object(&monitor);
     closeMenu();
+}
+void Window::unwatchSurface(){
+    auto id=exchange(surfaceState,0);
+    auto surface=gtk_native_get_surface(GTK_NATIVE(win));
+    if(id&&surface)g_signal_handler_disconnect(surface,id);
 }
 void Window::message(string s){
     if(timer)g_source_remove(timer);
@@ -157,5 +166,19 @@ void Window::build(){
         return ((Window*)p)->key(k,mods);
     }),this);
     gtk_widget_add_controller(win,keys);
+    g_signal_connect(win,"notify::is-active",G_CALLBACK(+[](GtkWindow *window,GParamSpec*,void*p){
+        if(gtk_window_is_active(window))((Window*)p)->applyPendingView();
+    }),this);
+    g_signal_connect(win,"map",G_CALLBACK(+[](W,void*p){
+        auto s=(Window*)p;if(s->visible())s->applyPendingView();
+    }),this);
+    g_signal_connect(win,"realize",G_CALLBACK(+[](W w,void*p){
+        auto s=(Window*)p;s->unwatchSurface();
+        auto surface=gtk_native_get_surface(GTK_NATIVE(w));
+        if(surface)s->surfaceState=g_signal_connect(surface,"notify::state",G_CALLBACK(+[](GdkSurface*,GParamSpec*,void*p){
+            auto s=(Window*)p;if(s->visible())s->applyPendingView();
+        }),p);
+    }),this);
+    g_signal_connect(win,"unrealize",G_CALLBACK(+[](W,void*p){((Window*)p)->unwatchSurface();}),this);
 }
 } // namespace rove

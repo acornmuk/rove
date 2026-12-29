@@ -34,6 +34,8 @@ struct Window:std::enable_shared_from_this<Window>{
     void arrange(Update reason,shared_ptr<Catalog> data={},string error={});
     void showRows(Update reason);
     ViewMode viewMode=ViewMode::Grid;
+    std::optional<ViewMode> pendingView;
+    gulong surfaceState=0;
     bool downloads=false,hidden=false,loading=false,dirty=false,busy=false,closed=false;
     ~Window(){g_object_unref(sel);}
     void stop();
@@ -72,6 +74,10 @@ struct Window:std::enable_shared_from_this<Window>{
     static void bind(GtkSignalListItemFactory*,GtkListItem*item,void*);
     static GtkListItem* hit(W view,double x,double y);
     void changeView(ViewMode mode);
+    bool visible();
+    static void syncViews();
+    void applyPendingView();
+    void unwatchSurface();
     void buildView(ViewMode mode,bool focus=true);
     bool key(guint k,GdkModifierType mods);
     static void create(string dir);
