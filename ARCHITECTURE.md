@@ -13,7 +13,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 정렬 기준·방향, 동점 처리 | `files/sort.cpp` → `sortRows` | `files/sort.hpp` → `Order` |
 | 정렬 메뉴·열 제목·방향 표시 | `ui/sort.cpp` → `choices`, `sortControls`, `sortMenu`, `updateSort` | `files/load.cpp` → `chooseOrder`, `arrange`, `showRows` |
 | 새로고침, 취소, 선택 복원 | `files/load.cpp` → `schedule`, `load` | `files/catalog.cpp` |
-| 복사·이동 규칙, 충돌 | `files/transfer.cpp` → `transfer` | `files/clipboard.cpp`, `ui/view.cpp` |
+| 복사·이동 규칙, 같은 위치·하위 폴더 차단, 충돌 | `files/transfer.cpp` → `transfer` | `files/clipboard.cpp`, `ui/view.cpp` |
 | 잘라내기, 붙여넣기 | `files/clipboard.cpp` → `copy`, `paste` | `files/actions.cpp` → `work` |
 | 새 폴더, 이름 변경, 휴지통 | `files/actions.cpp` → `prompt` | `files/transfer.cpp` |
 | 단축키, 우클릭 메뉴 | `ui/commands.cpp` → `key`, `menu` | 버튼 안내 문구는 `ui/window.cpp` |
@@ -37,7 +37,7 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - 검색 Enter는 `applySearch`를 즉시 적용하고 첫 결과로 초점을 이동한다. Esc는 `ui/commands.cpp`의 `key`에서 메뉴, 주소 입력, 검색, 선택 순으로 해제한다. `status`의 단일 선택 정보는 `Entry`에서 가져온다.
 - `scan`은 이름이 `.`으로 시작하거나 `~`로 끝나는 항목과 폴더의 `.hidden` 파일에 적힌 항목(`standard::is-hidden`)을 `Entry::hidden`으로 표시한다. 수정일은 `Entry::modifiedSec`만 저장하고 `bind`와 `status`가 `Entry::dateText`를 처음 호출할 때 문자열로 만들어 `Entry::date`에 보관한다. `dateText`는 메인 스레드에서만 호출한다.
 - `scan`과 `work`는 작업 스레드에서 실행한다. 화면 변경은 `ui/widgets.cpp`의 `post`로 메인 루프에 보낸다. 완료 시 약한 참조와 `closed`를 검사하고 조회 결과는 현재 `cancel` 토큰과 일치할 때만 적용한다.
-- `copy`(및 드래그)의 `provider`는 경로 목록만 보관하는 `RovePathProvider`를 만든다. 줄바꿈 구분 파일 경로(`G_TYPE_STRING`)와 `GDK_TYPE_FILE_LIST`는 요청받은 형식만 `get_value`에서 생성한다. `paste`와 드롭은 `work → transfer`를 공유한다. 드롭은 복사이며 잘라내기 판정은 `isCut`에서 약한 참조 `cutData`와 현재 클립보드 공급자를 비교한다. 클립보드 내용이 바뀌면 이전 공급자는 해제되고 잘라내기도 취소된다. 덮어쓰기와 하위 폴더 재귀 복사를 막는다. 일괄 작업 실패 시 이미 처리한 항목은 남는다.
+- `copy`(및 드래그)의 `provider`는 경로 목록만 보관하는 `RovePathProvider`를 만든다. 줄바꿈 구분 파일 경로(`G_TYPE_STRING`)와 `GDK_TYPE_FILE_LIST`는 요청받은 형식만 `get_value`에서 생성한다. `paste`와 드롭은 `work → transfer`를 공유한다. 드롭은 복사이며 잘라내기 판정은 `isCut`에서 약한 참조 `cutData`와 현재 클립보드 공급자를 비교한다. 클립보드 내용이 바뀌면 이전 공급자는 해제되고 잘라내기도 취소된다. `transfer`는 경로 끝의 슬래시를 정리하고 부모 폴더의 실제 경로와 이름을 비교해 같은 위치로의 복사·이동을 막는다. 마지막 요소가 심볼릭 링크이면 링크 자체를 기준으로 비교한다. 덮어쓰기와 하위 폴더 재귀 복사도 막는다. 일괄 작업 실패 시 이미 처리한 항목은 남는다.
 - 앱 시작 시 `installTheme`가 Ubuntu의 `org.gnome.desktop.interface color-scheme` 변경을 구독한다. `prefer-dark`일 때만 기본 CSS 뒤에 다크 색상을 적용한다. 새 창과 대화상자에는 `rove` 클래스를 붙인다.
 - 모든 창은 `storage/panel.cpp`의 `StorageService` 하나로 볼륨·마운트 감시, 지연 타이머, 장치 목록을 공유한다. `watchStorage`가 창을 등록하고 첫 창에서 `start`로 감시와 최초 조회를 시작한다. 이후 여는 창은 캐시된 `storageDevices()`를 읽는다. 장치 이벤트는 `schedule → refresh → storageList → 각 창의 sidebar/drawStorage` 순으로 처리하며 조회는 창 수와 관계없이 한 번이다. `updateStorage`도 `refresh`를 호출해 모든 창을 갱신한다. 마운트 표에 GIO 미마운트 이동식 볼륨을 합친다. 빈 `Disk::path`는 미마운트다. 장치 종류는 `DiskKind`로 구분하고 한글 이름은 `kindName`에서만 정한다. 이동식 장치가 앞에 오도록 정렬한다. 창이 닫히면 `stop → release → unwatchStorage`에서 등록을 해제하고, 마지막 창이면 타이머·신호·감시 객체·장치 목록을 정리한다.
 - `sidebar`는 `build`, `StorageService::refresh`, `togglePin`에서만 행을 다시 만들고 버튼과 경로를 `sidebarItems`에 기록한다. `updateSidebar`는 디스크 조회나 위젯 생성 없이 `active` 클래스만 바꾼다. 즐겨찾기는 `sharedPins`가 처음 사용할 때 한 번 읽어 모든 창이 공유한다. `togglePin`은 메모리와 파일을 갱신하고 열린 모든 창의 `header`와 `sidebar`를 다시 그린다.
