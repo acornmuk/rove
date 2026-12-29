@@ -4,17 +4,12 @@
 #include "files/preferences.hpp"
 #include "files/sort.hpp"
 #include "storage/devices.hpp"
-#include <gio/gunixmounts.h>
 
 namespace rove {
 struct SidebarItem { W button; string dir; bool prefix; };
 struct Window:std::enable_shared_from_this<Window>{
     W win,rail,crumbs,back,next,pin,title,search,address,view=nullptr,views,pane,columns,gridBtn,listBtn,compactBtn,foot,total,notice,empty,emptyText,emptyAction,emptyIcon,spin,sortBtn;
     W popup=nullptr,storageWindow=nullptr,storageRows=nullptr;
-    GVolumeMonitor *volumes=nullptr;
-    GUnixMountMonitor *mountEvents=nullptr;
-    vector<Disk> devices;
-    guint storageTimer=0;
     GtkMultiSelection *sel=nullptr;
     GListStore *store;
     GtkCustomFilter *filter;
@@ -57,8 +52,9 @@ struct Window:std::enable_shared_from_this<Window>{
     void drawStorage();
     void showStorage();
     void updateStorage();
-    void storageChanged();
     void watchStorage();
+    void unwatchStorage();
+    static const vector<Disk>& storageDevices();
     void sidebar();
     void updateSidebar();
     void togglePin();
@@ -87,6 +83,5 @@ struct Window:std::enable_shared_from_this<Window>{
     bool key(guint k,GdkModifierType mods);
     static void create(string dir);
     void build();
-    void unwatchStorage();
 };
 } // namespace rove

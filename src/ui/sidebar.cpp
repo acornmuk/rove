@@ -40,6 +40,7 @@ void Window::sidebar(){
     };
     for(auto &folder:folders){
         auto dir=g_get_user_special_dir(folder.id);
+    auto &devices=storageDevices();
         if(dir&&dir!=home)shortcut(folder.icon,folder.name,dir);
     }
     if(!devices.empty()&&devices.front().external)add(rail,label("이동식 장치","section"));
@@ -50,7 +51,7 @@ void Window::sidebar(){
         auto row=box(9);gtk_button_set_child(GTK_BUTTON(b),row);
         add(row,gtk_image_new_from_icon_name(d.icon().c_str()));
         auto text=add(row,box(2,true),true);
-        add(text,clipped(label(d.kind+" · "+d.name),14));
+        add(text,clipped(label(string(d.kindName())+" · "+d.name),14));
         add(text,label(base(d.source)+" · "+d.state(),"dim"));
         if(!dir.empty())sidebarItems.push_back({b,dir,true});
     }
@@ -58,7 +59,7 @@ void Window::sidebar(){
     for(auto &p:pins)shortcut("starred-symbolic",display(base(p)),p);
     add(rail,label("위치","section"));
     shortcut("drive-harddisk-symbolic","컴퓨터","/");
-    for(auto &d:devices)if(!d.external&&d.path!="/"&&!d.path.starts_with("/boot/")&&!d.path.empty())
+    for(auto &d:devices)if(!d.external&&d.path!="/"&&d.path!="/boot"&&!d.path.starts_with("/boot/")&&!d.path.empty())
         shortcut(d.icon(),d.name,d.path);
     updateSidebar();
 }
