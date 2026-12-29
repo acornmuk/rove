@@ -14,15 +14,15 @@ void Window::setup(GtkSignalListItemFactory*,GtkListItem *item,void*p){
     auto s=(Window*)p;
     constexpr bool grid=mode==ViewMode::Grid;
     constexpr bool compact=mode==ViewMode::Compact;
-    constexpr int iconSize=grid?62:(compact?18:29);
+    constexpr int iconSize=grid?defaults::gridIconSize:(compact?defaults::compactIconSize:defaults::listIconSize);
     W b=style(box(grid?5:12,grid),grid?"tile":(compact?"compact":"line"));
     W icon=add(b,style(gtk_drawing_area_new(),"folder-icon"));
     gtk_widget_set_size_request(icon,iconSize,iconSize);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(icon),drawIcon,b,nullptr);
-    W text=add(b,clipped(label(""),grid?13:80),true);
+    W text=add(b,clipped(label(""),grid?defaults::gridLabelChars:defaults::listLabelChars),true);
     if(grid){
         gtk_label_set_xalign(GTK_LABEL(text),.5);
-        gtk_widget_set_size_request(b,112,101);
+        gtk_widget_set_size_request(b,defaults::tileWidth,defaults::tileHeight);
     }else{
         gtk_widget_set_size_request(add(b,label("","dim")),defaults::dateWidth,-1);
         gtk_widget_set_size_request(add(b,label("","dim")),defaults::sizeWidth,-1);

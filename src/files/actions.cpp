@@ -1,5 +1,6 @@
 #include "window.hpp"
 #include "files/transfer.hpp"
+#include "defaults.hpp"
 #include <thread>
 
 namespace rove {
@@ -49,7 +50,7 @@ void Window::prompt(Op op){
         gtk_editable_set_text(GTK_EDITABLE(field),op==New?"새 폴더":display(base(files[0])).c_str());
         gtk_entry_set_activates_default(GTK_ENTRY(field),true);
     }
-    gtk_widget_set_size_request(field,330,-1);
+    gtk_widget_set_size_request(field,defaults::dialogFieldWidth,-1);
     gtk_widget_set_margin_top(field,22);gtk_widget_set_margin_bottom(field,22);
     gtk_widget_set_margin_start(field,22);gtk_widget_set_margin_end(field,22);
     add(body,field);

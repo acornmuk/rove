@@ -90,7 +90,7 @@ void Window::build(){
     W side=add(root,style(box(0,true),"rail"));gtk_widget_set_hexpand(side,false);gtk_widget_set_size_request(side,defaults::sidebarWidth,-1);
     W handle=add(side,gtk_window_handle_new());W logo=style(box(9),"brand");
     gtk_window_handle_set_child(GTK_WINDOW_HANDLE(handle),logo);
-    auto image=add(logo,gtk_image_new_from_icon_name(ROVE_APP_ID));gtk_image_set_pixel_size(GTK_IMAGE(image),32);
+    auto image=add(logo,gtk_image_new_from_icon_name(ROVE_APP_ID));gtk_image_set_pixel_size(GTK_IMAGE(image),defaults::brandIconSize);
     add(logo,label("Rove"));
     rail=box(3,true);add(side,scroll(rail));
     watchStorage();sidebar();
@@ -110,10 +110,10 @@ void Window::build(){
     auto controls=add(top,gtk_window_controls_new(GTK_PACK_END));
     gtk_window_controls_set_decoration_layout(GTK_WINDOW_CONTROLS(controls),":minimize,maximize,close");
     W head=add(main,style(box(10),"head"));
-    title=add(head,clipped(label("","title"),22));total=add(head,label("","dim"));
+    title=add(head,clipped(label("","title"),defaults::titleChars));total=add(head,label("","dim"));
     add(head,box(),true);
     search=add(head,gtk_search_entry_new());g_object_set(search,"placeholder-text","검색",nullptr);
-    gtk_widget_set_size_request(search,194,-1);
+    gtk_widget_set_size_request(search,defaults::searchWidth,-1);
     gtk_search_entry_set_search_delay(GTK_SEARCH_ENTRY(search),defaults::searchMs);
     g_signal_connect(search,"search-changed",G_CALLBACK(+[](W,void*p){
         ((Window*)p)->applySearch();
@@ -137,7 +137,7 @@ void Window::build(){
     gtk_stack_set_vhomogeneous(GTK_STACK(views),false);gtk_overlay_set_child(GTK_OVERLAY(overlay),views);
     empty=box(12,true);
     emptyIcon=add(empty,style(gtk_image_new(),"dim"));
-    gtk_image_set_pixel_size(GTK_IMAGE(emptyIcon),42);
+    gtk_image_set_pixel_size(GTK_IMAGE(emptyIcon),defaults::emptyIconSize);
     emptyText=add(empty,label("","empty-title"));
     gtk_label_set_wrap(GTK_LABEL(emptyText),true);
     gtk_label_set_wrap_mode(GTK_LABEL(emptyText),PANGO_WRAP_WORD_CHAR);
@@ -151,14 +151,14 @@ void Window::build(){
     },"새 폴더"),"active"));
     gtk_widget_set_halign(emptyAction,GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(emptyAction,nullptr);
-    notice=clipped(label("","notice"),70);
+    notice=clipped(label("","notice"),defaults::noticeChars);
     for(auto w:{empty,notice}){
         gtk_overlay_add_overlay(GTK_OVERLAY(overlay),w);gtk_widget_set_halign(w,GTK_ALIGN_CENTER);
         gtk_widget_set_valign(w,w==empty?GTK_ALIGN_CENTER:GTK_ALIGN_END);gtk_widget_set_visible(w,false);
         if(w==notice)gtk_widget_set_can_target(w,false);
     }
     W bottom=add(main,style(box(8),"foot"));spin=add(bottom,gtk_spinner_new());
-    foot=add(bottom,clipped(label("","dim"),80),true);
+    foot=add(bottom,clipped(label("","dim"),defaults::footChars),true);
     g_signal_connect(sel,"selection-changed",G_CALLBACK(+[](GtkSelectionModel*,guint,guint,void*p){((Window*)p)->status();}),this);
     auto mouse=gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(mouse),0);
