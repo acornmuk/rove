@@ -68,6 +68,7 @@ struct Window:std::enable_shared_from_this<Window>{
     void prompt(Op op);
     void closeMenu();
     void menu(W anchor,double x,double y,bool sorting=false);
+    void showProperties();
     void toggleHidden();
     W createView(ViewMode mode);
     template<ViewMode mode> static void setup(GtkSignalListItemFactory*,GtkListItem *item,void*p);
@@ -84,4 +85,5 @@ struct Window:std::enable_shared_from_this<Window>{
     static void create(string dir,string reveal={},string startupId={});
     void build();
 };
+void showPropertiesDialog(Paths targets,GtkWindow *parent=nullptr,string startupId={});
 } // namespace rove

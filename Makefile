@@ -1,6 +1,13 @@
 APP := io.local.Rove
 PREFIX ?= $(HOME)/.local
 PACKAGES := gtk4 gio-unix-2.0 libudev
+LIBAV_PACKAGES := libavformat libavcodec libavutil
+# 채널 정보에 FFmpeg 5.1의 AVChannelLayout을 쓴다. make LIBAV= 로 동영상 정보를 제외한다.
+LIBAV := $(shell pkg-config --exists $(LIBAV_PACKAGES) 'libavutil >= 57.28.100' && echo 1)
+ifneq ($(LIBAV),)
+PACKAGES += $(LIBAV_PACKAGES)
+CPPFLAGS += -DROVE_HAVE_LIBAV=1
+endif
 CPPFLAGS += -Isrc -DROVE_APP_ID='"$(APP)"' $(shell pkg-config --cflags $(PACKAGES))
 CXXFLAGS += -std=c++20 -O2 -Wall -Wextra -pthread
 LDLIBS += $(shell pkg-config --libs $(PACKAGES)) -pthread

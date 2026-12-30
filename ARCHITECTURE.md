@@ -16,17 +16,19 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 | 복사·이동 규칙, 같은 위치·하위 폴더 차단, 충돌 | `files/transfer.cpp` → `transfer` | `files/clipboard.cpp`, `ui/view.cpp` |
 | 잘라내기, 붙여넣기 | `files/clipboard.cpp` → `copy`, `paste` | `files/actions.cpp` → `work` |
 | 새 폴더, 이름 변경, 휴지통 | `files/actions.cpp` → `prompt` | `files/transfer.cpp` |
+| 속성 조회, 이미지·동영상·텍스트·ELF 정보, 폴더 크기, 실행 권한 | `files/properties.cpp` → `inspectBase`, `inspectDetails`, `measureTree`, `setExecutable` | `files/properties.hpp` → `FileProperties`, `FolderStats` |
+| 속성 창 | `ui/properties.cpp` → `showPropertiesDialog`, `showProperties` | `ui/commands.cpp`, `files/filemanager.cpp`, `ui/theme.cpp`의 `.prop-*` |
 | 단축키, 우클릭 메뉴 | `ui/commands.cpp` → `key`, `menu` | 버튼 안내 문구는 `ui/window.cpp` |
 | 검색, 빈 화면, 선택 정보, 마우스 뒤로·앞으로 | `ui/window.cpp` → `build`, `applySearch`, `status` | `ui/commands.cpp` → `toggleHidden` |
 | 격자·목록·작은 목록, 창 간 보기 동기화, 선택 위치, 드롭 | `ui/view.cpp` → `reveal`, `changeView`, `syncViews`, `createView`, `setup`, `bind` | `files/clipboard.cpp` |
 | 폴더·파일 그림 | `ui/icons.cpp` → `drawIcon` | `ui/theme.cpp`의 `.folder-icon`이 다크 모드에서 `@rove_accent`를 사용한다. |
 | 밝은·어두운 테마, 공통 위젯 | `ui/theme.cpp` → `baseCss`, `darkCss`, `applyTheme` | `ui/widgets.cpp` |
 | 앱 시작·종료, 새 창 | `main.cpp` → `main` | `ui/window.cpp` → `create`, `stop`, `release` |
-| D-Bus 파일 탐색기 서비스(`Show in Files`) | `files/filemanager.cpp` → `registerFileManager`, `unregisterFileManager` | `main.cpp`, `ui/window.cpp` → `create` |
+| D-Bus 파일 탐색기 서비스(`Show in Files`, 속성) | `files/filemanager.cpp` → `registerFileManager`, `unregisterFileManager` | `main.cpp`, `ui/window.cpp` → `create` |
 
 ## 경계와 호출 순서
 
-- `window.hpp`에 창별 GTK 참조와 상태가 있다. 각 기능의 `Window::` 구현은 표의 파일에 있다. `files/catalog`, `files/transfer`, `storage/devices`는 창 없이 호출할 수 있다. 공통 경로·문자열·GFile 도우미는 `common.hpp`에 있다.
+- `window.hpp`에 창별 GTK 참조와 상태가 있다. 각 기능의 `Window::` 구현은 표의 파일에 있다. `files/catalog`, `files/transfer`, `files/properties`, `storage/devices`는 창 없이 호출할 수 있다. 공통 경로·문자열·GFile 도우미는 `common.hpp`에 있다.
 - 이동은 `go → load(true) → arrange → scan → sortRows → post → showRows → g_list_store_splice` 순이다. `load(false)`는 검색어를 유지하고 같은 폴더 내 원본 파일명으로 선택을 복원한다. `store → GtkFilterListModel → sel → view`에서 검색은 현재 폴더에만 적용된다.
 - `load(true)`는 `pendingView` 예약과 기존 행을 비우고 `folderPreferences(path)`로 정렬과 보기를 복원한다. 사이드바는 `updateSidebar`로 현재 위치 표시만 바꾼다. `buildView`는 최초 표시와 보기 유형이 달라질 때만 호출한다. 새로고침은 현재 상태를 유지한다.
 - `buildView`는 창의 GtkStack에서 해당 스크롤 창을 찾고, 처음 사용할 때만 `createView`로 만든다. 격자(`ViewMode::Grid`), 목록(`ViewMode::List`), 작은 목록(`ViewMode::Compact`) 세 보기 모두 GtkGridView를 쓴다. 목록·작은 목록은 한 열로 제한하고 행 안에 이름·수정일·크기 위젯을 배치한다. 작은 목록은 아이콘 크기를 18×18로 줄이고 행 여백·글꼴을 좁혀 표시한다(`compact`, `compact-view`). 열 수와 스택 표시 대상을 정한 뒤 모델을 연결해 초기 행 생성 비용을 줄인다. 세 보기는 `sel`을 공유하지만 표시 중인 보기에만 연결한다. 전환할 때 이전 보기의 모델을 해제하므로 숨겨진 보기는 모델 변경 신호를 받지 않는다. 다시 표시하면 첫 선택 위치로 이동하고, 선택이 없으면 처음부터 표시한다. 행 구성은 팩토리별 `setup<ViewMode>`에서 결정한다. 보기 이름(`grid`/`list`/`compact`)은 `viewName`에서만 정하며 설정 저장, 스택 자식 이름, 벤치마크 출력이 함께 쓴다.
@@ -43,22 +45,26 @@ Ubuntu용 GTK4 파일 탐색기다. 입력을 받은 창이 파일 조회·변�
 - 모든 창은 `storage/panel.cpp`의 `StorageService` 하나로 볼륨·마운트 감시, 지연 타이머, 장치 목록을 공유한다. `watchStorage`가 창을 등록하고 첫 창에서 `start`로 감시와 최초 조회를 시작한다. 이후 여는 창은 캐시된 `storageDevices()`를 읽는다. 장치 이벤트는 `schedule → refresh → storageList → 각 창의 sidebar/drawStorage` 순으로 처리하며 조회는 창 수와 관계없이 한 번이다. `updateStorage`도 `refresh`를 호출해 모든 창을 갱신한다. 마운트 표에 GIO 미마운트 이동식 볼륨을 합친다. 빈 `Disk::path`는 미마운트다. 장치 종류는 `DiskKind`로 구분하고 한글 이름은 `kindName`에서만 정한다. 이동식 장치가 앞에 오도록 정렬한다. 창이 닫히면 `stop → release → unwatchStorage`에서 등록을 해제하고, 마지막 창이면 타이머·신호·감시 객체·장치 목록을 정리한다.
 - `sidebar`는 `build`, `StorageService::refresh`, `togglePin`에서만 행을 다시 만들고 버튼과 경로를 `sidebarItems`에 기록한다. `updateSidebar`는 디스크 조회나 위젯 생성 없이 `active` 클래스만 바꾼다. 즐겨찾기는 `sharedPins`가 처음 사용할 때 한 번 읽어 모든 창이 공유한다. `togglePin`은 메모리와 파일을 갱신하고 열린 모든 창의 `header`와 `sidebar`를 다시 그린다.
 - `stop`은 `close-request`와 `destroy`에서 호출되며 한 번만 실행된다. GTK는 `unrealize` → 자식 위젯 해제 → 창의 `destroy` 순으로 처리하므로 메뉴는 부모 위젯이 남아 있는 `unrealize`에서 `closeMenu`로 해제한다. 메뉴가 닫히면 `closed` 신호에서도 `closeMenu`를 호출한다. `stop` 없이 소멸하면 `~Window`가 `release`로 타이머·감시·취소 토큰을 정리한다.
-- 앱 시작(`startup`) 시 `registerFileManager`가 세션 D-Bus에 `/org/freedesktop/FileManager1` 객체를 등록하고 `org.freedesktop.FileManager1` 이름을 점유한다(`ShowFolders`, `ShowItems`, `ShowItemProperties`). `ShowItems`와 파일 경로가 전달된 `open`은 부모 폴더를 열고 대상 항목을 `revealPath`로 선택·스크롤하며, 대상이 숨김 항목이면 해당 창의 숨김 파일 표시를 켠다. 종료(`shutdown`) 시 `unregisterFileManager`가 이름 점유와 객체 등록을 해제한다.
+- 앱 시작(`startup`) 시 `registerFileManager`가 세션 D-Bus에 `/org/freedesktop/FileManager1` 객체를 등록하고 `org.freedesktop.FileManager1` 이름을 점유한다(`ShowFolders`, `ShowItems`, `ShowItemProperties`). `ShowItemProperties`는 전달된 로컬 경로를 모아 부모 창 없이 속성 창 하나를 연다. 속성 창도 GtkApplication에 등록되므로 탐색기 창이 없어도 닫힐 때까지 앱을 유지한다. `ShowItems`와 파일 경로가 전달된 `open`은 부모 폴더를 열고 대상 항목을 `revealPath`로 선택·스크롤하며, 대상이 숨김 항목이면 해당 창의 숨김 파일 표시를 켠다. 종료(`shutdown`) 시 `unregisterFileManager`가 이름 점유와 객체 등록을 해제한다.
+- 속성 창은 `showPropertiesDialog → inspectBase`로 기본 정보를 바로 표시하고, 폴더·여러 항목은 `measureTree`, 파일과 유효한 심볼릭 링크는 `inspectDetails`를 작업 스레드에서 실행한다. 작업 스레드는 `PropertiesState`의 약한 참조와 취소 토큰, 복사한 값만 가진다. 결과는 `deliver → post`로 보내고 `closed`가 아닐 때만 위젯에 적용한다. `close-request`와 `destroy`에서 `closed`를 설정하고 작업을 취소한다. libav는 `AVIOInterruptCB`로 같은 토큰을 확인하며 `file` 프로토콜만 허용한다.
+- `inspectDetails`는 일반 파일만 열고 이미지·동영상·앱 실행기·텍스트는 MIME 형식으로, ELF는 확장자와 관계없이 파일 머리글로 판별한다. 심볼릭 링크의 형식은 실제 대상의 이름과 내용으로 정한다. 형식에 맞지 않거나 손상된 파일은 해당 구역을 생략한다.
+- `measureTree`는 재귀 없이 순회하고 심볼릭 링크를 따라가지 않는다. 하드 링크는 이름마다 파일 수에 넣지만 용량은 한 번만 더한다. 단일 폴더는 자신을 폴더 수에서 제외하고, 여러 항목은 선택한 폴더도 센다. 다른 파일 시스템으로 넘어갈 때 proc·sysfs는 건너뛴다. 읽지 못한 폴더 수는 `FolderStats::unreadable`로 알린다.
 
 ## 고정값과 환경 의존성
 
 | 위치 | 변경 기준 |
 |---|---|
-| `defaults.hpp` | 창·열·타일·아이콘·검색창·대화상자 입력란 크기, 이름·제목·알림·상태 표시 글자 수, 격자 열 수, 검색·파일·장치 갱신 및 설정 저장 지연(ms), 날짜 형식, 비동기 해제 기준. 컴파일 시 결정된다. |
+| `defaults.hpp` | 창·열·타일·아이콘·검색창·대화상자 입력란 크기, 이름·제목·알림·상태 표시 글자 수, 격자 열 수, 검색·파일·장치 갱신 및 설정 저장 지연(ms), 날짜 형식, 비동기 해제 기준, 속성 창 크기·간격·글자 수, 텍스트·동영상 검사 한도, 폴더 크기 갱신 간격(ms). 컴파일 시 결정된다. |
 | `files/preferences.cpp` | 사용자 설정 디렉터리의 `rove/folders.ini`의 `[general]`에 공통 `view`(`grid`/`list`/`compact`)를 저장한다. `view`가 없으면 기존 `grid` 불리언을 변환해 읽고, 공통값이 없으면 이전 홈의 값, 없으면 격자를 쓴다. URI 이스케이프한 절대 경로별로 `sort`, `descending`을 저장하고 특수 폴더만 경로별 `view`를 사용한다. 기록 시 이전 `grid` 키는 제거한다. 이전 일반 경로의 개별 `grid`는 무시한다. |
 | `ui/sidebar.cpp` | 홈과 기본 폴더는 GLib의 XDG 값이다. 바로가기 순서와 한글 이름은 `folders`에 있다. 즐겨찾기는 사용자 설정 디렉터리의 `rove/pins`에 NUL로 구분한 경로로 저장한다. 실행 중 파일을 직접 수정한 내용은 다시 읽지 않는다. |
 | `storage/devices.cpp` | `mediaRoots`는 /media/, /mnt/, /run/media/ 아래의 마운트를 포함한다. 그 밖에서는 일반 블록 장치를 선별한다. 다른 경로의 네트워크 마운트는 빠질 수 있다. Linux sysfs의 size 단위는 512바이트다. USB 리더는 SD 식별 정보가 없으면 USB로 보일 수 있다. |
 | `ui/theme.cpp`, `ui/icons.cpp`, `ui/commands.cpp` | 색상·글꼴, 확장자별 그림, 단축키와 한국어 문구는 코드에 있다. 앱 아이콘은 프로젝트 루트의 `rove.svg`다. |
+| 루트 `Makefile`의 `LIBAV` | `pkg-config`로 libavformat·libavcodec·libavutil(FFmpeg 5.1 이상)을 찾으면 `ROVE_HAVE_LIBAV`를 정의하고 링크한다. 없으면 속성 창에서 동영상 정보만 빠진다. `make LIBAV=`로 직접 제외할 수 있으며, 설정을 바꿀 때는 `build`를 지우고 다시 빌드한다. |
 | 루트 `Makefile`, `rove.desktop.in`, `org.freedesktop.FileManager1.service.in` | `APP`에서 실행 ID·아이콘 이름·데스크톱 ID를 공급한다. 설치 위치는 `PREFIX`이며 기본값은 사용자 홈 아래 `.local`이다. `make install`은 바이너리·아이콘·데스크톱 파일과 사용자 D-Bus 서비스(`org.freedesktop.FileManager1.service`)를 설치하고, `make set-default`는 추가로 `inode/directory` 기본 앱을 Rove로 지정한다. |
 
 ## 빌드와 확인
 
-프로젝트 루트에서 C++20, GTK 4.12 이상, gio-unix-2.0, libudev 개발 패키지와 desktop-file-utils를 사용한다.
+프로젝트 루트에서 C++20, GTK 4.12 이상, gio-unix-2.0, libudev 개발 패키지와 desktop-file-utils를 사용한다. 동영상 정보에는 libavformat·libavcodec·libavutil 개발 패키지가 추가로 필요하지만 필수는 아니다.
 
 ```sh
 rg -n 'storageList|Disk::identify' src/storage

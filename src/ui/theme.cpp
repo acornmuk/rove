@@ -39,6 +39,14 @@ window.rove {background:#fff;color:#202e45;font-family:"Inter","Noto Sans CJK KR
 .empty-title {font-weight:600;font-size:12pt;}
 .foot {border-top:1px solid #e8edf5;padding:9px 23px;}
 .notice {background:#243450;color:white;border-radius:12px;padding:9px 16px;margin:16px;}
+.prop-body {padding:18px;}
+.prop-head {padding:2px 6px 6px;}
+.prop-title {font-size:13pt;font-weight:700;}
+.prop-card {background:#f7f9fc;border:1px solid #e5eaf2;border-radius:12px;padding:12px 14px;}
+.prop-section {font-weight:700;font-size:9.5pt;color:#165adb;margin-bottom:2px;}
+.prop-key {color:#738199;font-size:9.5pt;}
+.prop-val {font-size:10pt;}
+.prop-error {color:#c62f3b;font-size:9.5pt;}
 )";
 static const char *darkCss=R"(
 @define-color rove_bg #24273A;
@@ -82,6 +90,12 @@ window.rove, .rove headerbar {background:@rove_bg;color:@rove_fg;}
 .rove popover contents, .rove popover arrow {background:@rove_surface;color:@rove_fg;border-color:@rove_line;}
 .rove popover separator {background:#6E738D;}
 .notice {background:@rove_fg;color:@rove_bg;}
+.prop-card {background:@rove_panel;border-color:@rove_line;}
+.prop-section {color:@rove_accent;}
+.prop-key {color:@rove_muted;}
+.prop-val {color:@rove_fg;}
+.prop-error {color:#ED8796;}
+.prop-card switch:checked {background:@rove_accent;}
 )";
 static void applyTheme(GSettings *settings,const char*,GtkCssProvider *provider){
     bool dark=take(g_settings_get_string(settings,"color-scheme"))=="prefer-dark";

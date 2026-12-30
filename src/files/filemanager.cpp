@@ -71,13 +71,17 @@ void handleCall(GDBusConnection*,const char*,const char*,const char*,const char 
     string startup=startupId?startupId:"";
     std::set<string> opened;
     const char *uri=nullptr;
-    bool folderOnly=string(method)=="ShowFolders";
+    bool folderOnly=string(method)=="ShowFolders",properties=string(method)=="ShowItemProperties";
+    Paths targets;
     while(g_variant_iter_next(uris,"&s",&uri)){
         auto path=uriToPath(uri);
-        if(folderOnly)showFolder(path,startup,opened);
+        if(properties){
+            if(!path.empty()&&opened.insert(path).second)targets.push_back(move(path));
+        }else if(folderOnly)showFolder(path,startup,opened);
         else showItem(path,startup,opened);
     }
     g_variant_iter_free(uris);
+    if(!targets.empty())showPropertiesDialog(move(targets),nullptr,startup);
     g_dbus_method_invocation_return_value(invocation,nullptr);
 }
 

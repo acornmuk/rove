@@ -42,6 +42,8 @@ void Window::menu(W anchor,double x,double y,bool sorting){
         action("folder-new-symbolic","새 폴더",[this]{prompt(New);});
         action("view-reveal-symbolic",hidden?"숨김 파일 감추기":"숨김 파일 표시",[this]{toggleHidden();});
         action("view-refresh-symbolic","새로고침     F5",[this]{load(false);});
+        add(b,gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+        action("document-properties-symbolic","속성     Alt+Enter",[this]{showProperties();});
     }
     gtk_popover_popup(GTK_POPOVER(popup));
 }
@@ -82,6 +84,7 @@ bool Window::key(guint k,GdkModifierType mods){
     }else if(alt&&k==GDK_KEY_Left)travel(-1);
     else if(alt&&k==GDK_KEY_Right)travel(1);
     else if((alt&&k==GDK_KEY_Up)||k==GDK_KEY_BackSpace)go(fs::path(path).parent_path());
+    else if(alt&&(k==GDK_KEY_Return||k==GDK_KEY_KP_Enter))showProperties();
     else if(k==GDK_KEY_F5)load(false);
     else if(k==GDK_KEY_F2)prompt(Rename);
     else if(k==GDK_KEY_Delete)prompt(Trash);
